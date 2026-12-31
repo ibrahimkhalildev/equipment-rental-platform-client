@@ -48,7 +48,7 @@ export function AvailabilityPackagesSection() {
 
   const toggleDay = (dateKey: string) => {
     if (bookedSet.has(dateKey)) {
-      toast.error("That date is already fully booked for this machine.");
+      toast.error("This date is already reserved for the selected machine.");
       return;
     }
     setSelectedDays((prev) =>
@@ -60,7 +60,7 @@ export function AvailabilityPackagesSection() {
 
   const handleBookSelected = () => {
     if (!isAuthenticated) {
-      toast.info("Sign in to lock your selected rental dates and pay via Stripe.");
+      toast.info("Sign in to lock your Rentora reservation and pay via Stripe.");
       router.push(
         `/login?redirect=${encodeURIComponent(`/equipment/${activeItem.id}`)}`
       );
@@ -79,23 +79,26 @@ export function AvailabilityPackagesSection() {
   }[] = [
     {
       type: "Daily",
-      title: "Daily Hire",
-      subtitle: "Best for urgent, short-duration jobs",
-      price: activeItem.rentalType === "Daily" ? activeItem.rentalPrice : Math.round(activeItem.weeklyPrice / 6),
+      title: "Day Pass",
+      subtitle: "Short shifts, shoots, and rapid site tasks",
+      price:
+        activeItem.rentalType === "Daily"
+          ? activeItem.rentalPrice
+          : Math.round(activeItem.weeklyPrice / 6),
       unit: "/ day",
     },
     {
       type: "Weekly",
-      title: "Weekly Hire",
-      subtitle: "Better value for ongoing site operations",
+      title: "Weekly Sprint",
+      subtitle: "Balanced rate for active multi-day schedules",
       price: activeItem.weeklyPrice,
       unit: "/ week",
       popular: true,
     },
     {
       type: "Monthly",
-      title: "Monthly Hire",
-      subtitle: "Ideal for multi-phase long-term projects",
+      title: "Monthly Contract",
+      subtitle: "Lowest unit rate for extended deployments",
       price: activeItem.monthlyPrice,
       unit: "/ month",
     },
@@ -105,7 +108,7 @@ export function AvailabilityPackagesSection() {
     <section id="availability" className="py-16 sm:py-20">
       <div className="rentora-container">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Panel (Deep Purple — Real-Time Availability Timeline) */}
+          {/* Left Panel (Deep Purple — Live Booking Schedule) */}
           <div className="flex flex-col justify-between rounded-2xl bg-[#301078] p-6 text-white shadow-lg sm:p-7 lg:col-span-7">
             <div>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -115,11 +118,11 @@ export function AvailabilityPackagesSection() {
                   </span>
                   <div>
                     <h2 className="font-heading text-xl font-extrabold tracking-tight uppercase sm:text-2xl">
-                      Real-Time Availability
+                      Live Booking Schedule
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-white/75 sm:text-sm">
-                      Check open dates and plan your reservation with a clear
-                      booking timeline.
+                      Pick any approved Rentora listing to preview open dates
+                      before confirming your booking.
                     </p>
                   </div>
                 </div>
@@ -130,7 +133,7 @@ export function AvailabilityPackagesSection() {
                     htmlFor="availability-equipment"
                     className="text-xs font-medium text-white/75"
                   >
-                    Equipment
+                    Listing
                   </label>
                   <select
                     id="availability-equipment"
@@ -181,10 +184,10 @@ export function AvailabilityPackagesSection() {
                       </span>
                       <span className="text-[10px] font-semibold">
                         {isBooked
-                          ? "Booked"
+                          ? "Reserved"
                           : isSelected
                           ? "Selected"
-                          : "Available"}
+                          : "Open"}
                       </span>
                     </button>
                   );
@@ -197,15 +200,15 @@ export function AvailabilityPackagesSection() {
               <div className="flex flex-wrap items-center gap-4 text-xs text-white/85">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[#87D648]" />
-                  Available
+                  Open dates
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[#B9AEDD]" />
-                  Booked
+                  Reserved
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[#A7F000]" />
-                  Your Selection ({selectedDays.filter((d) => !bookedSet.has(d)).length})
+                  Selected ({selectedDays.filter((d) => !bookedSet.has(d)).length})
                 </span>
               </div>
 
@@ -216,13 +219,13 @@ export function AvailabilityPackagesSection() {
                 onClick={handleBookSelected}
                 className="w-full rounded-xl sm:w-auto"
               >
-                Book This Equipment
+                Reserve Selected Dates
                 <ArrowRight className="size-4" />
               </Button>
             </div>
           </div>
 
-          {/* Right Panel (Light Surface — Choose a Rental Package) */}
+          {/* Right Panel (Light Surface — Flexible Rentora Plans) */}
           <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-7 lg:col-span-5">
             <div>
               <div className="flex items-start gap-3">
@@ -231,10 +234,10 @@ export function AvailabilityPackagesSection() {
                 </span>
                 <div>
                   <h2 className="font-heading text-xl font-extrabold tracking-tight text-foreground uppercase sm:text-2xl">
-                    Choose a Rental Package
+                    Flexible Rentora Plans
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    Flexible terms for{" "}
+                    Multi-period rates for{" "}
                     <span className="font-semibold text-foreground">
                       {activeItem.name}
                     </span>
@@ -259,7 +262,7 @@ export function AvailabilityPackagesSection() {
                     >
                       {pkg.popular && (
                         <span className="absolute -top-2.5 right-4 rounded-full bg-[#301078] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#A7F000] uppercase">
-                          Most Popular
+                          Best Value
                         </span>
                       )}
                       <div className="flex items-center gap-3">
@@ -300,8 +303,8 @@ export function AvailabilityPackagesSection() {
             </div>
 
             <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-              Rates reflect inspected equipment hire. Delivery fees and
-              applicable taxes are clearly itemized prior to Stripe Checkout.
+              All Rentora plans include pre-handover condition verification.
+              Transport and taxes appear clearly before Stripe checkout.
             </p>
           </div>
         </div>

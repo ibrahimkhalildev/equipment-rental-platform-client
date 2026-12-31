@@ -227,7 +227,7 @@ export function SiteHeader() {
               href="/equipment"
               className={cn(buttonVariants({ variant: "lime", size: "default" }))}
             >
-              Book Equipment
+              Rent Now
               <ArrowRight className="size-4" />
             </Link>
           </div>
@@ -240,7 +240,7 @@ export function SiteHeader() {
               "md:hidden"
             )}
           >
-            Book
+            Rent
             <ArrowRight className="size-3.5" />
           </Link>
 
@@ -354,7 +354,7 @@ export function SiteHeader() {
                       "w-full"
                     )}
                   >
-                    Book Equipment
+                    Rent Now
                     <ArrowRight className="size-4" />
                   </Link>
 

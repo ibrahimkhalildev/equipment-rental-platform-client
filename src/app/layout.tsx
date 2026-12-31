@@ -24,6 +24,13 @@ export const metadata: Metadata = {
   },
   description:
     "Discover, compare, and book verified construction, photography, vehicle, agricultural, electronics, and event equipment with transparent pricing and Stripe checkout.",
+  icons: {
+    icon: [
+      { url: "/images/brand/rentora-mark.png", type: "image/png" },
+    ],
+    shortcut: "/images/brand/rentora-mark.png",
+    apple: "/images/brand/rentora-mark.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -15,10 +15,10 @@ import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 
 const HERO_BENEFITS = [
-  { icon: Truck, label: "On-Site Delivery & Pickup" },
-  { icon: Wrench, label: "Well-Maintained & Job-Ready" },
-  { icon: ShieldCheck, label: "Verified Equipment Owners" },
-  { icon: CreditCard, label: "Secure Stripe Checkout" },
+  { icon: Truck, label: "Scheduled Site Handover" },
+  { icon: Wrench, label: "Inspected Before Dispatch" },
+  { icon: ShieldCheck, label: "Vetted Equipment Owners" },
+  { icon: CreditCard, label: "Stripe Buyer Protection" },
 ];
 
 export function HeroBanner() {
@@ -30,18 +30,17 @@ export function HeroBanner() {
       <div className="absolute inset-0">
         <Image
           src="/images/hero/hero-excavator.jpg"
-          alt="Yellow 20-ton hydraulic excavator operating on a commercial construction site"
+          alt="Heavy hydraulic excavator ready for commercial deployment through Rentora"
           fill
           priority
           sizes="100vw"
           className="object-cover object-center lg:object-[72%_center]"
         />
-        {/* Crisp gradient wash for mobile readability + right depth */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#301078] via-[#301078]/85 to-[#17113B]/20 lg:hidden" />
         <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#301078] via-[#301078]/40 to-transparent" />
       </div>
 
-      {/* Desktop Reference-Matched Diagonal Purple Panel */}
+      {/* Desktop Diagonal Purple Brand Panel */}
       <div
         aria-hidden="true"
         className="hero-diagonal-panel pointer-events-none absolute inset-y-0 left-0 hidden w-[61%] bg-gradient-to-br from-[#230B5A] via-[#301078] to-[#3B1691] lg:block"
@@ -50,7 +49,7 @@ export function HeroBanner() {
       {/* Foreground Content Grid */}
       <div className="rentora-container relative z-10 py-14 sm:py-18 lg:py-22">
         <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-12">
-          {/* Left Column: Primary Copy & Actions */}
+          {/* Left Column: Primary Rentora Copy & Actions */}
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -59,19 +58,18 @@ export function HeroBanner() {
           >
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#A7F000] backdrop-blur-xs">
               <span className="size-1.5 rounded-full bg-[#A7F000]" />
-              Rent Smart. Own Less.
+              Rentora Marketplace &bull; Rent Smart. Own Less.
             </span>
 
-            <h1 className="mt-5 font-heading text-4xl leading-[1.04] font-extrabold tracking-tight text-white uppercase sm:text-5xl lg:text-[56px]">
-              Rent the Right Equipment for{" "}
-              <span className="text-[#A7F000]">Bigger Jobs</span>
+            <h1 className="mt-5 font-heading text-4xl leading-[1.04] font-extrabold tracking-tight text-white uppercase sm:text-5xl lg:text-[54px]">
+              Equip Every Site.{" "}
+              <span className="text-[#A7F000]">Own Nothing Idle.</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
-              Find dependable construction, media, vehicle, agricultural, and
-              event equipment from verified owners. Compare real-time
-              availability, pick flexible rental periods, and book securely
-              online.
+              Source inspected construction machinery, cinema rigs, transport
+              vehicles, farm tractors, and event setups directly from verified
+              owners—priced upfront and protected by Stripe.
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -84,20 +82,20 @@ export function HeroBanner() {
                 )}
               >
                 <CalendarCheck className="size-4.5" />
-                Check Availability &amp; Book
+                Explore Available Gear
               </Link>
               <a
-                href="#quick-enquiry"
+                href="#rentora-request"
                 className={cn(
                   buttonVariants({ variant: "outline", size: "lg" }),
                   "h-12 rounded-xl border-white/35 bg-white/10 px-6 text-sm font-semibold text-white backdrop-blur-xs hover:bg-white hover:text-[#17113B]"
                 )}
               >
-                Get a Custom Quote
+                Request Fleet Pricing
               </a>
             </div>
 
-            {/* 4-Icon Benefit Strip */}
+            {/* 4-Icon Trust Strip */}
             <div className="mt-10 grid grid-cols-2 gap-3.5 border-t border-white/15 pt-6 sm:grid-cols-4">
               {HERO_BENEFITS.map((benefit) => {
                 const Icon = benefit.icon;
@@ -115,7 +113,7 @@ export function HeroBanner() {
             </div>
           </motion.div>
 
-          {/* Right Column: Floating Lime Highlight Card (Reference Signature) */}
+          {/* Right Column: Floating Lime Highlight Card */}
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -128,10 +126,10 @@ export function HeroBanner() {
             >
               <div>
                 <p className="font-heading text-sm font-extrabold tracking-wide uppercase">
-                  Excavators &amp; Earthmoving
+                  Heavy Fleet Spotlight
                 </p>
                 <p className="mt-0.5 text-xs font-medium text-[#17113B]/80">
-                  From 1-day dispatch to long-term site hire
+                  Excavators, lifts &amp; loaders ready to book today
                 </p>
               </div>
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#17113B] text-[#A7F000] transition-transform duration-200 group-hover:translate-x-0.5">

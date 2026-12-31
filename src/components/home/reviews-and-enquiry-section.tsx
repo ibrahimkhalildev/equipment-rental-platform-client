@@ -34,13 +34,15 @@ export function ReviewsAndEnquirySection() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formState.email.trim())) {
-      toast.error("Please provide a valid email address.");
+      toast.error("Please enter a valid email address.");
       return;
     }
     setSubmitting(true);
     await new Promise((r) => setTimeout(r, 450));
     setSubmitting(false);
-    toast.success("Enquiry received! A Rentora dispatch specialist will contact you shortly.");
+    toast.success(
+      "Request sent! Rentora's coordination desk will follow up with matching owner availability."
+    );
     setFormState({
       fullName: "",
       companyName: "",
@@ -58,11 +60,11 @@ export function ReviewsAndEnquirySection() {
         <div className="rentora-container">
           <div className="max-w-xl">
             <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#17113B] uppercase sm:text-4xl dark:text-white">
-              Customer Reviews
+              What Rentora Renters Say
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Verified feedback from project managers, film crews, and operations
-              leads who rent regularly on Rentora.
+              Real feedback from civil engineers, film producers, warehouse
+              leads, and event coordinators who rent through Rentora.
             </p>
           </div>
 
@@ -90,7 +92,7 @@ export function ReviewsAndEnquirySection() {
                 </p>
 
                 <div className="mt-4 rounded-lg bg-[#301078]/6 px-2.5 py-1.5 text-[11px] font-semibold text-[#301078] dark:bg-[#A7F000]/12 dark:text-[#A7F000]">
-                  Rented: {review.equipmentRented}
+                  Booked: {review.equipmentRented}
                 </div>
 
                 <div className="mt-4 flex items-center gap-3 border-t border-border/80 pt-4">
@@ -112,39 +114,38 @@ export function ReviewsAndEnquirySection() {
         </div>
       </section>
 
-      {/* Reference Section 09: Quick Enquiry */}
-      <section id="quick-enquiry" className="py-16 sm:py-20">
+      {/* Custom Fleet Request Section */}
+      <section id="rentora-request" className="py-16 sm:py-20">
         <div className="rentora-container">
           <div className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-10 lg:grid-cols-12">
-            {/* Left Copy + Clean Phone Checklist Mockup */}
+            {/* Left Copy + Rentora Request Preview Card */}
             <div className="flex flex-col gap-6 lg:col-span-6">
               <div>
                 <h2 className="font-heading text-3xl leading-tight font-extrabold tracking-tight text-[#17113B] uppercase sm:text-4xl dark:text-white">
-                  Need Equipment for Your Next Project?
+                  Planning a Multi-Machine Deployment?
                 </h2>
                 <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Request a multi-unit fleet quote, check custom delivery
-                  timelines, or get help selecting the right machine.
+                  Tell Rentora what your site, studio, or venue requires—we
+                  connect you directly with verified owners holding ready stock.
                 </p>
               </div>
 
-              {/* Compact Mobile Quote Card Visual */}
               <div className="w-full max-w-sm rounded-2xl border-4 border-[#17113B] bg-[#F5F5F8] p-5 shadow-md dark:border-[#301078] dark:bg-[#140F33]">
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <RentoraLogo size="sm" href="" />
                   <span className="rounded-full bg-[#A7F000] px-2 py-0.5 text-[10px] font-bold text-[#17113B]">
-                    Fast Quote
+                    Rentora Desk
                   </span>
                 </div>
                 <p className="mt-3.5 font-heading text-sm font-bold text-foreground">
-                  Get a Custom Rental Quote
+                  Custom Fleet Request
                 </p>
                 <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
                   {[
-                    "Select Equipment Category",
-                    "Choose Daily, Weekly, or Monthly Period",
-                    "Add Delivery Site Location",
-                    "Receive Verified Owner Availability",
+                    "Specify Equipment Category",
+                    "Set Target Dates & Duration",
+                    "Share Site or Venue Location",
+                    "Receive Verified Owner Options",
                   ].map((step) => (
                     <li key={step} className="flex items-center gap-2 text-foreground/90">
                       <CheckCircle2 className="size-4 shrink-0 text-[#301078] dark:text-[#A7F000]" />
@@ -155,12 +156,12 @@ export function ReviewsAndEnquirySection() {
               </div>
             </div>
 
-            {/* Right Quick Enquiry Form */}
+            {/* Right Request Form */}
             <div className="rounded-2xl border border-border bg-[#F5F5F8] p-6 dark:bg-[#1A1340] lg:col-span-6">
               <div className="flex items-center gap-2">
                 <Zap className="size-4.5 text-[#301078] dark:text-[#A7F000]" />
                 <h3 className="font-heading text-base font-extrabold tracking-wide text-foreground uppercase">
-                  Quick Enquiry
+                  Send a Fleet Request
                 </h3>
               </div>
 
@@ -171,7 +172,7 @@ export function ReviewsAndEnquirySection() {
                       htmlFor="eq-full-name"
                       className="mb-1 block text-xs font-semibold text-foreground"
                     >
-                      Full Name *
+                      Your Name *
                     </label>
                     <input
                       id="eq-full-name"
@@ -181,7 +182,7 @@ export function ReviewsAndEnquirySection() {
                       onChange={(e) =>
                         setFormState((s) => ({ ...s, fullName: e.target.value }))
                       }
-                      placeholder="Your full name"
+                      placeholder="Full name"
                       className="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
                     />
                   </div>
@@ -190,7 +191,7 @@ export function ReviewsAndEnquirySection() {
                       htmlFor="eq-company"
                       className="mb-1 block text-xs font-semibold text-foreground"
                     >
-                      Company Name
+                      Organization
                     </label>
                     <input
                       id="eq-company"
@@ -199,7 +200,7 @@ export function ReviewsAndEnquirySection() {
                       onChange={(e) =>
                         setFormState((s) => ({ ...s, companyName: e.target.value }))
                       }
-                      placeholder="Optional"
+                      placeholder="Company or team (optional)"
                       className="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
                     />
                   </div>
@@ -211,7 +212,7 @@ export function ReviewsAndEnquirySection() {
                       htmlFor="eq-email"
                       className="mb-1 block text-xs font-semibold text-foreground"
                     >
-                      Email *
+                      Work Email *
                     </label>
                     <input
                       id="eq-email"
@@ -230,7 +231,7 @@ export function ReviewsAndEnquirySection() {
                       htmlFor="eq-phone"
                       className="mb-1 block text-xs font-semibold text-foreground"
                     >
-                      Phone *
+                      Contact Number *
                     </label>
                     <input
                       id="eq-phone"
@@ -251,7 +252,7 @@ export function ReviewsAndEnquirySection() {
                     htmlFor="eq-category"
                     className="mb-1 block text-xs font-semibold text-foreground"
                   >
-                    Equipment Needed
+                    Equipment Category
                   </label>
                   <select
                     id="eq-category"
@@ -277,7 +278,7 @@ export function ReviewsAndEnquirySection() {
                     htmlFor="eq-message"
                     className="mb-1 block text-xs font-semibold text-foreground"
                   >
-                    Project Details (Optional)
+                    Brief Scope (Optional)
                   </label>
                   <textarea
                     id="eq-message"
@@ -287,7 +288,7 @@ export function ReviewsAndEnquirySection() {
                     onChange={(e) =>
                       setFormState((s) => ({ ...s, message: e.target.value }))
                     }
-                    placeholder="Rental duration, site location, or quantity needed..."
+                    placeholder="Target dates, site location, or units required..."
                     className="w-full rounded-xl border border-border bg-card p-3 text-sm outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
                   />
                 </div>
@@ -300,11 +301,11 @@ export function ReviewsAndEnquirySection() {
                   className="w-full rounded-xl text-sm font-bold"
                 >
                   {submitting ? (
-                    "Sending Enquiry..."
+                    "Sending Request..."
                   ) : (
                     <>
                       <Send className="size-4" />
-                      Send Enquiry
+                      Submit Fleet Request
                       <ArrowRight className="size-4" />
                     </>
                   )}

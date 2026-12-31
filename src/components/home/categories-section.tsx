@@ -14,15 +14,14 @@ export function CategoriesSection() {
   return (
     <section className="py-16 sm:py-20">
       <div className="rentora-container">
-        {/* Reference Header Bar: Heading + concise copy left, Full Catalog CTA right */}
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div className="max-w-xl">
             <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#17113B] uppercase sm:text-4xl dark:text-white">
-              Explore Our Equipment Range
+              Browse Rentora Categories
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              From heavy earthmoving and aerial cinema rigs to warehouse transport
-              and event lighting—browse all six verified rental categories.
+              Six specialized equipment sectors under one marketplace—compare
+              vetted machines, check live stock, and reserve in minutes.
             </p>
           </div>
           <Link
@@ -32,7 +31,7 @@ export function CategoriesSection() {
               "w-fit rounded-xl"
             )}
           >
-            View Full Catalog
+            See All Equipment
             <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -60,7 +59,7 @@ export function CategoriesSection() {
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span className="absolute right-3 bottom-3 rounded-lg bg-[#17113B]/85 px-2.5 py-1 text-[11px] font-semibold text-[#A7F000] backdrop-blur-xs tabular-nums">
-                    {cat.count} Listings
+                    {cat.count} Units
                   </span>
                 </div>
 

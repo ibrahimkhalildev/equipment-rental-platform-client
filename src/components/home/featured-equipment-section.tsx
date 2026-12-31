@@ -23,11 +23,11 @@ export function FeaturedEquipmentSection() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-xl">
             <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#17113B] uppercase sm:text-4xl dark:text-white">
-              Featured Equipment
+              Featured Rentora Listings
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Top-rated, admin-approved machines ready for immediate reservation
-              with transparent daily, weekly, and monthly rates.
+              Hand-checked, admin-approved equipment ready for immediate
+              reservation with clear daily, weekly, and monthly rates.
             </p>
           </div>
           <Link
@@ -37,7 +37,7 @@ export function FeaturedEquipmentSection() {
               "w-fit rounded-xl"
             )}
           >
-            Browse All Equipment
+            Open Full Marketplace
             <ArrowRight className="size-4" />
           </Link>
         </div>

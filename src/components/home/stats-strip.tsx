@@ -7,26 +7,26 @@ const METRICS = [
   {
     icon: HardHat,
     value: "160+",
-    label: "Inspected Equipment Units",
-    sub: "Across 6 major categories",
+    label: "Active Fleet Listings",
+    sub: "Vetted across six industries",
   },
   {
     icon: ShieldCheck,
     value: "100%",
-    label: "Verified Fleet Owners",
-    sub: "Admin-approved listings only",
+    label: "Admin-Approved Owners",
+    sub: "Inspected before going live",
   },
   {
     icon: MapPin,
     value: "12+",
-    label: "Active Dispatch Zones",
-    sub: "Fast commercial site delivery",
+    label: "Regional Dispatch Hubs",
+    sub: "Dhaka, Gazipur & Chattogram",
   },
   {
     icon: CalendarCheck2,
     value: "98%",
-    label: "On-Time Handover Rate",
-    sub: "Stripe-secured bookings",
+    label: "Verified On-Time Handover",
+    sub: "Tracked from booking to return",
   },
 ];
 
@@ -35,7 +35,7 @@ export function StatsStrip() {
 
   return (
     <section
-      aria-label="Platform highlights"
+      aria-label="Rentora marketplace highlights"
       className="border-b border-border bg-white dark:bg-[#140F33]"
     >
       <div className="rentora-container py-6">

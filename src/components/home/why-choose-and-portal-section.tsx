@@ -8,12 +8,12 @@ import {
   BadgeDollarSign,
   CalendarRange,
   CheckCircle2,
+  CreditCard,
   FileText,
   MapPin,
   Monitor,
   ShieldCheck,
   Truck,
-  CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,34 +25,34 @@ import {
 const WHY_PILLARS = [
   {
     icon: BadgeDollarSign,
-    title: "Competitive Transparent Pricing",
+    title: "Upfront Marketplace Rates",
     description:
-      "Compare clear daily, weekly, and monthly rates directly from verified fleet owners with zero hidden booking markups.",
+      "Compare daily, weekly, and monthly pricing directly from owners with clear totals calculated before payment.",
   },
   {
     icon: ShieldCheck,
-    title: "Verified Equipment Owners",
+    title: "Admin-Vetted Inventory",
     description:
-      "Every machine undergoes admin moderation before going live, complete with brand, model, condition, and safety terms.",
+      "Every listing passes Rentora review with verified model details, live stock counts, and documented rental terms.",
   },
   {
     icon: CalendarRange,
-    title: "Flexible Rental Periods",
+    title: "Rent Only When You Need It",
     description:
-      "Book equipment for a single emergency shift, a multi-week build schedule, or a full-month commercial deployment.",
+      "Scale equipment up for peak project phases and return smoothly—eliminating idle ownership and upkeep costs.",
   },
   {
     icon: CreditCard,
-    title: "Secure Stripe Payments",
+    title: "Protected Stripe Checkout",
     description:
-      "Checkout seamlessly via Stripe with automated transaction logging, instant confirmation, and live booking tracking.",
+      "Complete every booking through Stripe with automated transaction logging saved straight into your Rentora workspace.",
   },
 ];
 
 const DELIVERY_ZONES = [
-  { label: "Within 25 km (Metro Core)", fee: "$120 est.", eta: "2–4 hrs", dot: "bg-[#A7F000]" },
-  { label: "25 – 50 km (Industrial Ring)", fee: "$240 est.", eta: "Same day", dot: "bg-[#6D28D9]" },
-  { label: "50 – 100 km (Regional Corridor)", fee: "$360 est.", eta: "Next morning", dot: "bg-[#301078]" },
+  { label: "Metro Hub (0 – 25 km)", fee: "$120 guide", eta: "2–4 hrs", dot: "bg-[#A7F000]" },
+  { label: "Industrial Belt (25 – 50 km)", fee: "$240 guide", eta: "Same day", dot: "bg-[#6D28D9]" },
+  { label: "Inter-District Route (50 – 100 km)", fee: "$360 guide", eta: "Next morning", dot: "bg-[#301078]" },
 ];
 
 export function WhyChooseAndPortalSection() {
@@ -64,7 +64,7 @@ export function WhyChooseAndPortalSection() {
   const handleEstimate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!siteAddress.trim()) {
-      toast.error("Enter a city or site address to check delivery zones.");
+      toast.error("Enter a city or industrial zone to check haulage brackets.");
       return;
     }
     const lower = siteAddress.toLowerCase();
@@ -75,12 +75,12 @@ export function WhyChooseAndPortalSection() {
         ? 1
         : 2;
     setMatchedZone(idx);
-    toast.success(`Matched delivery tier: ${DELIVERY_ZONES[idx].label}`);
+    toast.success(`Matched Rentora zone: ${DELIVERY_ZONES[idx].label}`);
   };
 
   const handleOpenPortal = () => {
     if (!isAuthenticated || !user) {
-      toast.info("Sign in to open your Rentora dashboard.");
+      toast.info("Sign in to launch your Rentora workspace.");
       router.push("/login?redirect=/dashboard/customer");
       return;
     }
@@ -90,15 +90,15 @@ export function WhyChooseAndPortalSection() {
   return (
     <section className="border-y border-border/70 bg-white py-16 sm:py-20 dark:bg-[#130E2E]">
       <div className="rentora-container space-y-16">
-        {/* Part 1: Why Choose Us */}
+        {/* Part 1: Why Choose Rentora */}
         <div>
           <div className="max-w-2xl">
             <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#17113B] uppercase sm:text-4xl dark:text-white">
-              Why Teams Choose Rentora
+              The Rentora Advantage
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Built for contractors, production studios, logistics managers, and
-              event planners who cannot afford equipment downtime.
+              Built for contractors, media producers, warehouse leads, and event
+              planners who expect dependable gear without tying up capital.
             </p>
           </div>
 
@@ -125,9 +125,9 @@ export function WhyChooseAndPortalSection() {
           </div>
         </div>
 
-        {/* Part 2: Reference Section 06 Paired Panels (Delivery Estimator + Client Portal) */}
+        {/* Part 2: Paired Panels — Site Haulage Planner + Rentora Workspace Preview */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left: Delivery Zone Estimator */}
+          {/* Left: Site Haulage Planner */}
           <div className="flex flex-col justify-between rounded-2xl border border-border bg-[#F5F5F8] p-6 dark:bg-[#1A1340] lg:col-span-6">
             <div>
               <div className="flex items-start gap-3">
@@ -136,11 +136,11 @@ export function WhyChooseAndPortalSection() {
                 </span>
                 <div>
                   <h3 className="font-heading text-xl font-extrabold text-foreground uppercase">
-                    Delivery Zone Estimator
+                    Site Haulage Planner
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    Enter your job-site city to preview indicative dispatch tiers
-                    and delivery timelines.
+                    Enter your project city or industrial zone to preview
+                    standard Rentora transport brackets.
                   </p>
                 </div>
               </div>
@@ -152,18 +152,16 @@ export function WhyChooseAndPortalSection() {
                     type="text"
                     value={siteAddress}
                     onChange={(e) => setSiteAddress(e.target.value)}
-                    placeholder="Enter site address or city (e.g., Banani, Gazipur)"
+                    placeholder="Type city or zone (e.g., Banani, Gazipur, Chattogram)"
                     className="h-10.5 w-full rounded-xl border border-border bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-[#301078] dark:focus:border-[#A7F000]"
                   />
                 </div>
                 <Button type="submit" variant="purple" className="h-10.5 rounded-xl px-5">
-                  Estimate
+                  Check Zone
                 </Button>
               </form>
 
-              {/* Radial Zone Preview + Configured Tier List */}
               <div className="mt-5 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
-                {/* Crisp Geometric Coverage Radar Visual */}
                 <div className="relative flex h-36 items-center justify-center overflow-hidden rounded-xl border border-border bg-white sm:col-span-5 dark:bg-[#130E2E]">
                   <div className="absolute size-32 rounded-full border border-[#301078]/15 bg-[#301078]/5" />
                   <div className="absolute size-22 rounded-full border border-[#301078]/25 bg-[#301078]/10" />
@@ -172,11 +170,10 @@ export function WhyChooseAndPortalSection() {
                     <MapPin className="size-4" />
                   </span>
                   <span className="absolute right-2.5 bottom-2 rounded bg-[#17113B]/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                    Dispatch Radius
+                    Rentora Coverage
                   </span>
                 </div>
 
-                {/* Tier Breakdown */}
                 <div className="space-y-2.5 sm:col-span-7">
                   {DELIVERY_ZONES.map((zone, idx) => (
                     <div
@@ -205,61 +202,56 @@ export function WhyChooseAndPortalSection() {
               </div>
             </div>
             <p className="mt-4 text-[11px] text-muted-foreground">
-              Indicative zone tiers—final haulage fee is confirmed by the
-              equipment owner based on machine weight and distance.
+              Guide rates help you budget transport; exact carrier charges are
+              confirmed by the equipment owner upon booking.
             </p>
           </div>
 
-          {/* Right: Rentora Client Portal Preview */}
+          {/* Right: Unified Role Workspace Preview */}
           <div className="flex flex-col justify-between rounded-2xl border border-border bg-[#F5F5F8] p-6 dark:bg-[#1A1340] lg:col-span-6">
             <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-                    <Monitor className="size-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-heading text-xl font-extrabold text-foreground uppercase">
-                      Rentora Client Portal
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                      Manage active rentals, favorites, Stripe receipts, and
-                      fleet analytics from one role-based dashboard.
-                    </p>
-                  </div>
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
+                  <Monitor className="size-5" />
+                </span>
+                <div>
+                  <h3 className="font-heading text-xl font-extrabold text-foreground uppercase">
+                    One Workspace, Three Roles
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    Track bookings as a Renter, monitor earnings as an Owner, or
+                    moderate fleet listings as an Admin.
+                  </p>
                 </div>
               </div>
 
-              {/* Tablet Dashboard Preview Frame */}
               <div className="mt-5 overflow-hidden rounded-xl border-4 border-[#17113B] bg-white shadow-md dark:border-[#2C2266] dark:bg-[#130E2E]">
                 <div className="grid grid-cols-12">
-                  {/* Mini Dark Sidebar */}
                   <div className="col-span-4 hidden bg-[#17113B] p-3.5 text-white sm:block">
                     <p className="font-heading text-xs font-extrabold tracking-wide text-[#A7F000]">
-                      Rentora Portal
+                      Rentora Hub
                     </p>
                     <div className="mt-3 space-y-1.5 text-[11px]">
                       <div className="rounded-md bg-[#301078] px-2.5 py-1.5 font-semibold text-[#A7F000]">
-                        My Rentals
+                        My Bookings
                       </div>
-                      <div className="px-2.5 py-1 text-white/65">Favorites</div>
-                      <div className="px-2.5 py-1 text-white/65">Payments</div>
-                      <div className="px-2.5 py-1 text-white/65">Profile</div>
+                      <div className="px-2.5 py-1 text-white/65">Saved Gear</div>
+                      <div className="px-2.5 py-1 text-white/65">Receipts</div>
+                      <div className="px-2.5 py-1 text-white/65">Account</div>
                     </div>
                   </div>
 
-                  {/* Mini Content Area */}
                   <div className="col-span-12 p-4 sm:col-span-8">
                     <div className="flex items-center justify-between">
                       <span className="font-heading text-xs font-bold text-foreground">
-                        Active Rentals
+                        Live Reservation Snapshot
                       </span>
                       <button
                         type="button"
                         onClick={handleOpenPortal}
                         className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#301078] hover:underline dark:text-[#A7F000]"
                       >
-                        Open Portal <ArrowRight className="size-3" />
+                        Launch Workspace <ArrowRight className="size-3" />
                       </button>
                     </div>
 
@@ -267,7 +259,7 @@ export function WhyChooseAndPortalSection() {
                       <div className="relative size-12 shrink-0 overflow-hidden rounded-lg">
                         <Image
                           src="/images/equipment/excavator-20t.jpg"
-                          alt="Active rental preview"
+                          alt="Rentora booking snapshot"
                           fill
                           className="object-cover"
                         />
@@ -282,12 +274,12 @@ export function WhyChooseAndPortalSection() {
                       </div>
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#A7F000] px-2 py-0.5 text-[10px] font-bold text-[#17113B]">
                         <CheckCircle2 className="size-3" />
-                        On Rent
+                        Confirmed
                       </span>
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-2">
-                      {["Rental Terms", "Stripe Invoice", "Inspection"].map(
+                      {["Booking Slip", "Stripe Receipt", "Handover Log"].map(
                         (doc) => (
                           <div
                             key={doc}
@@ -306,7 +298,7 @@ export function WhyChooseAndPortalSection() {
 
             <div className="mt-4 flex items-center justify-between">
               <span className="text-xs text-muted-foreground">
-                Role views for Customers, Owners &amp; Admins
+                Dedicated views for Renters, Fleet Owners &amp; Admins
               </span>
               <Button
                 type="button"
@@ -315,7 +307,7 @@ export function WhyChooseAndPortalSection() {
                 onClick={handleOpenPortal}
                 className="rounded-lg"
               >
-                {isAuthenticated ? "Go to Dashboard" : "Sign In to Portal"}
+                {isAuthenticated ? "Open My Dashboard" : "Sign In to Workspace"}
                 <ArrowRight className="size-3.5" />
               </Button>
             </div>
