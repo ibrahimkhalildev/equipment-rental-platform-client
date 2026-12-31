@@ -60,7 +60,7 @@ export function UpperCodesHeaderAttribution({ className }: { className?: string 
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "group inline-flex items-center gap-1.5 rounded-full border border-[#301078]/15 bg-[#F5F5F8] px-2.5 py-0.5 text-[11px] font-medium text-[#6B6680] transition-colors hover:border-[#301078]/35 hover:text-[#301078] dark:border-white/15 dark:bg-white/5 dark:text-white/70 dark:hover:border-[#A7F000]/50 dark:hover:text-[#A7F000]",
+        "group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#301078]/15 bg-[#F5F5F8] px-2.5 py-1 text-[11px] font-medium text-[#6B6680] transition-colors hover:border-[#301078]/35 hover:text-[#301078] dark:border-white/15 dark:bg-white/5 dark:text-white/70 dark:hover:border-[#A7F000]/50 dark:hover:text-[#A7F000]",
         className
       )}
     >
