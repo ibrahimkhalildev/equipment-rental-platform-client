@@ -22,6 +22,7 @@ const SESSION_KEY = "rentora_session_v1";
 const FAVORITES_KEY = "rentora_favorites_v1";
 const BOOKINGS_KEY = "rentora_bookings_v1";
 const PAYMENTS_KEY = "rentora_payments_v1";
+const EQUIPMENT_KEY = "rentora_equipment_v1";
 const DEFAULT_FAVORITES = ["eq-excavator-20t", "eq-cinema-camera-kit"];
 
 const storeListeners = new Set<() => void>();
@@ -35,7 +36,8 @@ function subscribeStorage(callback: () => void) {
       e.key === SESSION_KEY ||
       e.key === FAVORITES_KEY ||
       e.key === BOOKINGS_KEY ||
-      e.key === PAYMENTS_KEY
+      e.key === PAYMENTS_KEY ||
+      e.key === EQUIPMENT_KEY
     ) {
       callback();
     }
@@ -152,6 +154,38 @@ function savePaymentsStorage(next: PaymentRecord[]) {
   emitStoreChange();
 }
 
+let cachedEquipmentRaw: string | null = "__uninitialized__";
+let cachedEquipmentValue: Equipment[] = SEED_EQUIPMENT;
+
+function getEquipmentSnapshot(): Equipment[] {
+  try {
+    const raw = window.localStorage.getItem(EQUIPMENT_KEY);
+    if (raw === cachedEquipmentRaw) return cachedEquipmentValue;
+    cachedEquipmentRaw = raw;
+    if (!raw) {
+      cachedEquipmentValue = SEED_EQUIPMENT;
+      return cachedEquipmentValue;
+    }
+    const parsed = JSON.parse(raw) as Equipment[];
+    cachedEquipmentValue = Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_EQUIPMENT;
+    return cachedEquipmentValue;
+  } catch {
+    return SEED_EQUIPMENT;
+  }
+}
+
+function saveEquipmentStorage(next: Equipment[]) {
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(EQUIPMENT_KEY, serialized);
+    cachedEquipmentRaw = serialized;
+    cachedEquipmentValue = next;
+  } catch {
+    cachedEquipmentValue = next;
+  }
+  emitStoreChange();
+}
+
 const emptySubscribe = () => () => {};
 
 interface LoginInput {
@@ -251,7 +285,6 @@ export function getDashboardPathForRole(role: UserRole): string {
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = React.useState<UserProfile[]>(SEED_USERS);
-  const [equipment, setEquipment] = React.useState<Equipment[]>(SEED_EQUIPMENT);
 
   const isClientHydrated = React.useSyncExternalStore(
     emptySubscribe,
@@ -267,6 +300,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     subscribeStorage,
     getFavoritesSnapshot,
     () => DEFAULT_FAVORITES
+  );
+  const equipment = React.useSyncExternalStore(
+    subscribeStorage,
+    getEquipmentSnapshot,
+    () => SEED_EQUIPMENT
   );
   const bookings = React.useSyncExternalStore(
     subscribeStorage,
@@ -622,22 +660,21 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         : [payment, ...currentPayments];
       savePaymentsStorage(nextPayments);
 
-      setEquipment((prev) =>
-        prev.map((eq) => {
-          if (eq.id !== booking.equipmentId) return eq;
-          const nextQty = Math.max(0, eq.availableQuantity - booking.requiredQuantity);
-          return {
-            ...eq,
-            availableQuantity: nextQty,
-            availability:
-              nextQty === 0
-                ? "Unavailable"
-                : nextQty <= 2
-                ? "Limited"
-                : "Available",
-          };
-        })
-      );
+      const nextEquip = getEquipmentSnapshot().map((eq) => {
+        if (eq.id !== booking.equipmentId) return eq;
+        const nextQty = Math.max(0, eq.availableQuantity - booking.requiredQuantity);
+        return {
+          ...eq,
+          availableQuantity: nextQty,
+          availability:
+            nextQty === 0
+              ? ("Unavailable" as const)
+              : nextQty <= 2
+              ? ("Limited" as const)
+              : ("Available" as const),
+        };
+      });
+      saveEquipmentStorage(nextEquip);
     },
     []
   );
@@ -693,8 +730,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       };
       saveBookingsStorage([newBooking, ...getBookingsSnapshot()]);
       savePaymentsStorage([newPayment, ...getPaymentsSnapshot()]);
-      setEquipment((prev) =>
-        prev.map((eq) => {
+      saveEquipmentStorage(
+        getEquipmentSnapshot().map((eq) => {
           if (eq.id !== item.id) return eq;
           const nextQty = Math.max(0, eq.availableQuantity - input.requiredQuantity);
           return {
@@ -702,10 +739,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             availableQuantity: nextQty,
             availability:
               nextQty === 0
-                ? "Unavailable"
+                ? ("Unavailable" as const)
                 : nextQty <= 2
-                ? "Limited"
-                : "Available",
+                ? ("Limited" as const)
+                : ("Available" as const),
           };
         })
       );
@@ -762,7 +799,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           responseTime: "Under 30 mins",
         },
       };
-      setEquipment((prev) => [created, ...prev]);
+      saveEquipmentStorage([created, ...getEquipmentSnapshot()]);
       return created;
     },
     [user]
@@ -770,21 +807,25 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateEquipment = React.useCallback(
     (id: string, patch: Partial<Equipment>) => {
-      setEquipment((prev) =>
-        prev.map((eq) => (eq.id === id ? { ...eq, ...patch } : eq))
+      saveEquipmentStorage(
+        getEquipmentSnapshot().map((eq) =>
+          eq.id === id ? { ...eq, ...patch } : eq
+        )
       );
     },
     []
   );
 
   const deleteEquipment = React.useCallback((id: string) => {
-    setEquipment((prev) => prev.filter((eq) => eq.id !== id));
+    saveEquipmentStorage(getEquipmentSnapshot().filter((eq) => eq.id !== id));
   }, []);
 
   const moderateEquipment = React.useCallback(
     (id: string, status: EquipmentStatus) => {
-      setEquipment((prev) =>
-        prev.map((eq) => (eq.id === id ? { ...eq, status } : eq))
+      saveEquipmentStorage(
+        getEquipmentSnapshot().map((eq) =>
+          eq.id === id ? { ...eq, status } : eq
+        )
       );
     },
     []
