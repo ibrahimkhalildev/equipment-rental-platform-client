@@ -104,3 +104,35 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - Verify zero CORS, 404, or 504 errors across local and production environments, with a clean initial render on all entry routes.
 - Make small, atomic, well-scoped commits with clear descriptive messages as features are built.
 - Keep `README.md` up to date with the project name, purpose, live deployment URL, core features, and key packages used.
+
+## Agent Workflow, Skills & Continuous Documentation
+
+- **Workspace Skills:** Read and apply relevant skills in `.agents/skills/` (currently `.agents/skills/frontend-design/SKILL.md`) before designing or refactoring UI.
+- **Continuous `AGENTS.md` Updates:** Keep this file updated as routes, design conventions, architecture decisions, or engineering rules evolve (never remove the auto-managed `nextjs-agent-rules` or `nextjs-agent-upgrade` blocks at the top).
+- **Commit Messages After Every Task:** Always provide a clear, meaningful Git commit message matching the repository's descriptive style after completing each task.
+- **Code & Build Verification:** Before finishing changes, verify with `npx tsc --noEmit` (`npx.cmd` on Windows PowerShell), ESLint on modified/new files (following React Compiler rules such as avoiding synchronous `setState` inside `useEffect`), and `npm run build` (`npm.cmd`).
+
+## Established Rentora Design System & Patterns
+
+- **Brand Palette:** Royal Purple `#301078` (`#230B5A` deep, `#4A1FA8` light), Signal Lime `#A7F000` (`#94D600` hover), Midnight Navy `#17113B`, Light Surface `#F5F5F8`, Dark Surface `#0E0A21`.
+- **Typography:** `Outfit` (`font-heading`) for headings and display numbers (`tabular-nums`), `Inter` (`font-sans`) for body copy and controls.
+- **Brand Attribution:** Primary marketplace brand is **Rentora** (`Rent Smart. Own Less.`), engineered and maintained by **UpperCodes IT Solution** (`Beyond Limits`, `uppercodes.com`).
+- **Layout & Motion Conventions:**
+  - Wrap public pages in `PublicShell` (`TopHeader`, sticky `SiteHeader`, `SiteFooter`) and container width `.rentora-container`.
+  - Use Framer Motion (`framer-motion`) thoughtfully and always respect `useReducedMotion()`.
+  - For split diagonal CTA banners using `.case-study-diagonal` on the right (`lg:col-span-7 lg:-ml-10 z-10`), extend the left visual/slider container past the diagonal seam (`lg:col-span-5 lg:-mr-24 z-0`) so no background triangle gap shows at desktop widths.
+
+## Implementation Status
+
+### Implemented Routes
+- `/` — Full Rentora landing page (animated Hero slider, Stats strip, Categories, Featured Equipment, Live Booking Schedule & Plans, Why Choose Us & Haulage Planner, How It Works & Field Impact, Customer Reviews & Fleet Request).
+- `/equipment` — All Equipment catalog with search, multi-facet filtering, sorting, pagination, grid/list toggle, favorites, and side-by-side comparison.
+- `/how-it-works` — Animated workflow guide with Renter/Owner Hero Dispatch Simulator, scroll-scrubbed 4-step timeline with interactive previews, live Booking Cost & Stock Simulator, 3-role Trust Architecture, categorized FAQ accordion, and 4-image CTA fleet slider.
+- `/about` — Animated About Us page with scroll-parallax 3-photo hero mosaic, count-up impact counters, interactive Old Way vs Rentora comparison, Operating Standards, clickable 5-hub Regional Dispatch Network map, stewardship cards, UpperCodes studio showcase, and 4-image CTA fleet slider.
+- `/contact` — Dispatch & Support page with compact hotline hero band, topic-aware React Hook Form + Zod inquiry form (with account autofill & ticket confirmation), copy-to-clipboard direct channels, UpperCodes technical desk, interactive 3-location Office & Yard directory, self-service shortcuts, and animated support FAQ.
+- `/login` — Split-screen authentication page with Zod validation and Google sign-in.
+
+### Upcoming Routes
+- `/register` — Registration page (Name, Email, Photo URL/imgbb upload, Password policy, Google OAuth).
+- `/equipment/[id]` — Private equipment detail page, MongoDB favorites sync, Booking modal, and Stripe Checkout flow + Payment Success page.
+- `/dashboard/customer`, `/dashboard/owner`, `/dashboard/admin` — Role-protected dashboards (rentals, favorites, analytics charts, equipment CRUD, moderation, user directory, shared profile).
