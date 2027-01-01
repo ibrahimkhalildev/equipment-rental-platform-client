@@ -23,6 +23,7 @@ const FAVORITES_KEY = "rentora_favorites_v1";
 const BOOKINGS_KEY = "rentora_bookings_v1";
 const PAYMENTS_KEY = "rentora_payments_v1";
 const EQUIPMENT_KEY = "rentora_equipment_v1";
+const USERS_KEY = "rentora_users_v1";
 const DEFAULT_FAVORITES = ["eq-excavator-20t", "eq-cinema-camera-kit"];
 
 const storeListeners = new Set<() => void>();
@@ -37,7 +38,8 @@ function subscribeStorage(callback: () => void) {
       e.key === FAVORITES_KEY ||
       e.key === BOOKINGS_KEY ||
       e.key === PAYMENTS_KEY ||
-      e.key === EQUIPMENT_KEY
+      e.key === EQUIPMENT_KEY ||
+      e.key === USERS_KEY
     ) {
       callback();
     }
@@ -186,6 +188,38 @@ function saveEquipmentStorage(next: Equipment[]) {
   emitStoreChange();
 }
 
+let cachedUsersRaw: string | null = "__uninitialized__";
+let cachedUsersValue: UserProfile[] = SEED_USERS;
+
+function getUsersSnapshot(): UserProfile[] {
+  try {
+    const raw = window.localStorage.getItem(USERS_KEY);
+    if (raw === cachedUsersRaw) return cachedUsersValue;
+    cachedUsersRaw = raw;
+    if (!raw) {
+      cachedUsersValue = SEED_USERS;
+      return cachedUsersValue;
+    }
+    const parsed = JSON.parse(raw) as UserProfile[];
+    cachedUsersValue = Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_USERS;
+    return cachedUsersValue;
+  } catch {
+    return SEED_USERS;
+  }
+}
+
+function saveUsersStorage(next: UserProfile[]) {
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(USERS_KEY, serialized);
+    cachedUsersRaw = serialized;
+    cachedUsersValue = next;
+  } catch {
+    cachedUsersValue = next;
+  }
+  emitStoreChange();
+}
+
 const emptySubscribe = () => () => {};
 
 interface LoginInput {
@@ -284,12 +318,15 @@ export function getDashboardPathForRole(role: UserRole): string {
 }
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
-  const [users, setUsers] = React.useState<UserProfile[]>(SEED_USERS);
-
   const isClientHydrated = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
+  );
+  const users = React.useSyncExternalStore(
+    subscribeStorage,
+    getUsersSnapshot,
+    () => SEED_USERS
   );
   const previewUser = React.useSyncExternalStore(
     subscribeStorage,
@@ -483,11 +520,14 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             : new Date().toISOString().slice(0, 10),
           verified: Boolean(createdRaw.emailVerified),
         };
-        setUsers((prev) =>
-          prev.some((u) => u.email.toLowerCase() === created.email.toLowerCase())
-            ? prev
-            : [created, ...prev]
-        );
+        const currentUsers = getUsersSnapshot();
+        if (
+          !currentUsers.some(
+            (u) => u.email.toLowerCase() === created.email.toLowerCase()
+          )
+        ) {
+          saveUsersStorage([created, ...currentUsers]);
+        }
         return { ok: true, user: created };
       } catch {
         return {
@@ -570,7 +610,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       } else {
         persistUser(updated);
       }
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      saveUsersStorage(
+        getUsersSnapshot().map((u) => (u.id === updated.id ? updated : u))
+      );
     },
     [user, authUser, persistUser, refetchAuthSession]
   );
@@ -833,8 +875,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateUserRole = React.useCallback(
     (userId: string, role: UserRole) => {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, role } : u))
+      saveUsersStorage(
+        getUsersSnapshot().map((u) => (u.id === userId ? { ...u, role } : u))
       );
       if (user?.id === userId) {
         persistUser({ ...user, role });
@@ -844,7 +886,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteUser = React.useCallback((userId: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    saveUsersStorage(getUsersSnapshot().filter((u) => u.id !== userId));
   }, []);
 
   const updateBookingStatus = React.useCallback(
