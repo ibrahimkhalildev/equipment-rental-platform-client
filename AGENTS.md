@@ -111,6 +111,7 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - **Continuous `AGENTS.md` Updates:** Keep this file updated as routes, design conventions, architecture decisions, or engineering rules evolve (never remove the auto-managed `nextjs-agent-rules` or `nextjs-agent-upgrade` blocks at the top).
 - **Commit Messages After Every Task:** Always provide a clear, meaningful Git commit message matching the repository's descriptive style after completing each task.
 - **Code & Build Verification:** Before finishing changes, verify with `npx tsc --noEmit` (`npx.cmd` on Windows PowerShell), ESLint on modified/new files (following React Compiler rules such as avoiding synchronous `setState` inside `useEffect`), and `npm run build` (`npm.cmd`).
+- **Frontend-First Development Phase:** Complete all remaining frontend pages and interactive user flows (checkout confirmation, dashboards, profile) using client-side state (`AppStoreProvider` + `localStorage` persistence) without building new backend/API endpoints until the frontend is complete; full backend API integration starts afterward.
 
 ## Established Rentora Design System & Patterns
 
@@ -128,8 +129,8 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 ### Implemented Routes
 - `/` — Full Rentora landing page (animated Hero slider, Stats strip, Categories, Featured Equipment, Live Booking Schedule & Plans, Why Choose Us & Haulage Planner, How It Works & Field Impact, Customer Reviews & Fleet Request).
 - `/equipment` — All Equipment catalog with search, multi-facet filtering, sorting, pagination, grid/list toggle, favorites, and side-by-side comparison.
-- `/equipment/[id]` — Private reload-safe equipment detail page with image gallery, technical specs, owner profile, rental terms, MongoDB-synced Favorites (`/api/favorites`), and Zod-validated Booking Modal with duration × quantity math, stock checks, and real Stripe Checkout (`/api/stripe/checkout`).
-- `/payment/success` — Stripe payment confirmation page verifying checkout sessions via `/api/stripe/verify`, updating `bookings` status (`Paid` / `Confirmed`), and idempotently logging transactions into MongoDB `payments`.
+- `/equipment/[id]` — Private reload-safe equipment detail page with image gallery, technical specs, owner profile, rental terms, Favorites toggle, and Zod-validated Booking Modal with duration × quantity BDT math, live stock checks, and frontend-only Stripe Checkout completion.
+- `/payment/success` — Reload-safe Payment Success confirmation receipt page backed by persisted `AppStoreProvider` bookings & BDT payment records (ready for backend Stripe verification hookup later).
 - `/how-it-works` — Animated workflow guide with Renter/Owner Hero Dispatch Simulator, scroll-scrubbed 4-step timeline with interactive previews, live Booking Cost & Stock Simulator, 3-role Trust Architecture, categorized FAQ accordion, and 4-image CTA fleet slider.
 - `/about` — Animated About Us page with scroll-parallax 3-photo hero mosaic, count-up impact counters, interactive Old Way vs Rentora comparison, Operating Standards, clickable 5-hub Regional Dispatch Network map, stewardship cards, UpperCodes studio showcase, and 4-image CTA fleet slider.
 - `/contact` — Dispatch & Support page with compact hotline hero band, topic-aware React Hook Form + Zod inquiry form (with account autofill & ticket confirmation), copy-to-clipboard direct channels, UpperCodes technical desk, interactive 3-location Office & Yard directory, self-service shortcuts, and animated support FAQ.

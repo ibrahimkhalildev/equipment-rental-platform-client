@@ -20,6 +20,8 @@ import type {
 
 const SESSION_KEY = "rentora_session_v1";
 const FAVORITES_KEY = "rentora_favorites_v1";
+const BOOKINGS_KEY = "rentora_bookings_v1";
+const PAYMENTS_KEY = "rentora_payments_v1";
 const DEFAULT_FAVORITES = ["eq-excavator-20t", "eq-cinema-camera-kit"];
 
 const storeListeners = new Set<() => void>();
@@ -29,7 +31,12 @@ function emitStoreChange() {
 function subscribeStorage(callback: () => void) {
   storeListeners.add(callback);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === SESSION_KEY || e.key === FAVORITES_KEY) {
+    if (
+      e.key === SESSION_KEY ||
+      e.key === FAVORITES_KEY ||
+      e.key === BOOKINGS_KEY ||
+      e.key === PAYMENTS_KEY
+    ) {
       callback();
     }
   };
@@ -79,6 +86,70 @@ function getFavoritesSnapshot(): string[] {
   } catch {
     return DEFAULT_FAVORITES;
   }
+}
+
+let cachedBookingsRaw: string | null = "__uninitialized__";
+let cachedBookingsValue: Booking[] = SEED_BOOKINGS;
+
+function getBookingsSnapshot(): Booking[] {
+  try {
+    const raw = window.localStorage.getItem(BOOKINGS_KEY);
+    if (raw === cachedBookingsRaw) return cachedBookingsValue;
+    cachedBookingsRaw = raw;
+    if (!raw) {
+      cachedBookingsValue = SEED_BOOKINGS;
+      return cachedBookingsValue;
+    }
+    const parsed = JSON.parse(raw) as Booking[];
+    cachedBookingsValue = Array.isArray(parsed) ? parsed : SEED_BOOKINGS;
+    return cachedBookingsValue;
+  } catch {
+    return SEED_BOOKINGS;
+  }
+}
+
+let cachedPaymentsRaw: string | null = "__uninitialized__";
+let cachedPaymentsValue: PaymentRecord[] = SEED_PAYMENTS;
+
+function getPaymentsSnapshot(): PaymentRecord[] {
+  try {
+    const raw = window.localStorage.getItem(PAYMENTS_KEY);
+    if (raw === cachedPaymentsRaw) return cachedPaymentsValue;
+    cachedPaymentsRaw = raw;
+    if (!raw) {
+      cachedPaymentsValue = SEED_PAYMENTS;
+      return cachedPaymentsValue;
+    }
+    const parsed = JSON.parse(raw) as PaymentRecord[];
+    cachedPaymentsValue = Array.isArray(parsed) ? parsed : SEED_PAYMENTS;
+    return cachedPaymentsValue;
+  } catch {
+    return SEED_PAYMENTS;
+  }
+}
+
+function saveBookingsStorage(next: Booking[]) {
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(BOOKINGS_KEY, serialized);
+    cachedBookingsRaw = serialized;
+    cachedBookingsValue = next;
+  } catch {
+    cachedBookingsValue = next;
+  }
+  emitStoreChange();
+}
+
+function savePaymentsStorage(next: PaymentRecord[]) {
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(PAYMENTS_KEY, serialized);
+    cachedPaymentsRaw = serialized;
+    cachedPaymentsValue = next;
+  } catch {
+    cachedPaymentsValue = next;
+  }
+  emitStoreChange();
 }
 
 const emptySubscribe = () => () => {};
@@ -181,8 +252,6 @@ export function getDashboardPathForRole(role: UserRole): string {
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = React.useState<UserProfile[]>(SEED_USERS);
   const [equipment, setEquipment] = React.useState<Equipment[]>(SEED_EQUIPMENT);
-  const [bookings, setBookings] = React.useState<Booking[]>(SEED_BOOKINGS);
-  const [payments, setPayments] = React.useState<PaymentRecord[]>(SEED_PAYMENTS);
 
   const isClientHydrated = React.useSyncExternalStore(
     emptySubscribe,
@@ -198,6 +267,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     subscribeStorage,
     getFavoritesSnapshot,
     () => DEFAULT_FAVORITES
+  );
+  const bookings = React.useSyncExternalStore(
+    subscribeStorage,
+    getBookingsSnapshot,
+    () => SEED_BOOKINGS
+  );
+  const payments = React.useSyncExternalStore(
+    subscribeStorage,
+    getPaymentsSnapshot,
+    () => SEED_PAYMENTS
   );
 
   const {
@@ -523,20 +602,26 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const recordVerifiedPayment = React.useCallback(
     (booking: Booking, payment: PaymentRecord) => {
-      setBookings((prev) =>
-        prev.some((bk) => bk.id === booking.id || bk.bookingRef === booking.bookingRef)
-          ? prev.map((bk) =>
-              bk.id === booking.id || bk.bookingRef === booking.bookingRef
-                ? booking
-                : bk
-            )
-          : [booking, ...prev]
-      );
-      setPayments((prev) =>
-        prev.some((p) => p.transactionId === payment.transactionId)
-          ? prev
-          : [payment, ...prev]
-      );
+      const currentBookings = getBookingsSnapshot();
+      const nextBookings = currentBookings.some(
+        (bk) => bk.id === booking.id || bk.bookingRef === booking.bookingRef
+      )
+        ? currentBookings.map((bk) =>
+            bk.id === booking.id || bk.bookingRef === booking.bookingRef
+              ? booking
+              : bk
+          )
+        : [booking, ...currentBookings];
+      saveBookingsStorage(nextBookings);
+
+      const currentPayments = getPaymentsSnapshot();
+      const nextPayments = currentPayments.some(
+        (p) => p.transactionId === payment.transactionId
+      )
+        ? currentPayments
+        : [payment, ...currentPayments];
+      savePaymentsStorage(nextPayments);
+
       setEquipment((prev) =>
         prev.map((eq) => {
           if (eq.id !== booking.equipmentId) return eq;
@@ -561,7 +646,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     (input: NewBookingInput): Booking | null => {
       if (!user) return null;
       const item = equipment.find((e) => e.id === input.equipmentId);
-      if (!item) return null;
+      if (!item || input.requiredQuantity > item.availableQuantity) return null;
       const refNum = Math.floor(4900 + Math.random() * 5000);
       const txId = `pi_3QxRentora${refNum}`;
       const newBooking: Booking = {
@@ -606,8 +691,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         paidAt: new Date().toISOString().slice(0, 10),
         method: "Stripe Checkout •••• 4242",
       };
-      setBookings((prev) => [newBooking, ...prev]);
-      setPayments((prev) => [newPayment, ...prev]);
+      saveBookingsStorage([newBooking, ...getBookingsSnapshot()]);
+      savePaymentsStorage([newPayment, ...getPaymentsSnapshot()]);
       setEquipment((prev) =>
         prev.map((eq) => {
           if (eq.id !== item.id) return eq;
@@ -723,11 +808,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateBookingStatus = React.useCallback(
     (bookingId: string, bookingStatus: BookingStatus) => {
-      setBookings((prev) =>
-        prev.map((bk) =>
-          bk.id === bookingId ? { ...bk, bookingStatus } : bk
-        )
+      const next = getBookingsSnapshot().map((bk) =>
+        bk.id === bookingId ? { ...bk, bookingStatus } : bk
       );
+      saveBookingsStorage(next);
     },
     []
   );

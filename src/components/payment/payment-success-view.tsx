@@ -13,93 +13,69 @@ import {
   Loader2,
   MapPin,
   Package,
+  Phone,
   Printer,
   ShieldCheck,
 } from "lucide-react";
-import { toast } from "sonner";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatBDT } from "@/lib/currency";
+import { CURRENCY_CODE, formatBDT, toStripeBdtAmount } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
-import type { Booking, PaymentRecord } from "@/types";
-
-interface VerifyResponse {
-  paid?: boolean;
-  booking?: Booking;
-  payment?: PaymentRecord;
-  error?: string;
-}
 
 export function PaymentSuccessView() {
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
-  const { recordVerifiedPayment } = useAppStore();
+  const { bookings, payments, isHydrated } = useAppStore();
 
-  const sessionId = searchParams.get("session_id") ?? "";
-  const fallbackRef = searchParams.get("booking_ref") ?? "";
+  const bookingRef = searchParams.get("booking_ref") ?? "";
 
-  const [status, setStatus] = React.useState<"verifying" | "verified" | "error">(
-    sessionId ? "verifying" : "error"
-  );
-  const [errorMsg, setErrorMsg] = React.useState<string>(
-    sessionId ? "" : "Missing Stripe Checkout session identifier."
-  );
-  const [booking, setBooking] = React.useState<Booking | null>(null);
-  const [payment, setPayment] = React.useState<PaymentRecord | null>(null);
+  const booking = React.useMemo(() => {
+    if (bookingRef) {
+      return (
+        bookings.find(
+          (bk) => bk.bookingRef.toLowerCase() === bookingRef.toLowerCase()
+        ) ?? null
+      );
+    }
+    return bookings[0] ?? null;
+  }, [bookings, bookingRef]);
 
-  const verifiedOnceRef = React.useRef<string | null>(null);
+  const payment = React.useMemo(() => {
+    if (!booking) return null;
+    return (
+      payments.find(
+        (p) =>
+          p.bookingRef === booking.bookingRef || p.bookingId === booking.id
+      ) ?? {
+        id: `pay-${booking.id}`,
+        transactionId: booking.transactionId ?? `pi_3QxRentora${booking.bookingRef}`,
+        bookingId: booking.id,
+        bookingRef: booking.bookingRef,
+        equipmentName: booking.equipmentName,
+        customerId: booking.customerId,
+        customerName: booking.customerName,
+        ownerId: booking.ownerId,
+        amount: booking.totalAmount,
+        currency: CURRENCY_CODE,
+        status: "Paid" as const,
+        paidAt: booking.bookingDate,
+        method: "Stripe Checkout •••• 4242",
+      }
+    );
+  }, [booking, payments]);
 
-  React.useEffect(() => {
-    if (!sessionId || verifiedOnceRef.current === sessionId) return;
-    verifiedOnceRef.current = sessionId;
-
-    let cancelled = false;
-    void fetch("/api/stripe/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId }),
-    })
-      .then(async (res) => {
-        const data = (await res.json()) as VerifyResponse;
-        if (cancelled) return;
-        if (!res.ok || !data.paid || !data.booking || !data.payment) {
-          setStatus("error");
-          setErrorMsg(
-            data.error ?? "We could not confirm this Stripe payment session."
-          );
-          return;
-        }
-        setBooking(data.booking);
-        setPayment(data.payment);
-        setStatus("verified");
-        recordVerifiedPayment(data.booking, data.payment);
-        toast.success(
-          `Payment confirmed! Booking ${data.booking.bookingRef} is now active.`
-        );
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setStatus("error");
-        setErrorMsg("Network error verifying your Stripe payment.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, recordVerifiedPayment]);
-
-  if (status === "verifying") {
+  if (!isHydrated) {
     return (
       <section className="py-20">
         <div className="rentora-container">
           <div className="mx-auto max-w-lg rounded-3xl border border-border bg-card p-10 text-center shadow-sm">
             <Loader2 className="mx-auto size-10 animate-spin text-[#301078] dark:text-[#A7F000]" />
             <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-              Confirming Your Stripe Payment
+              Loading Your Booking Receipt
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Verifying transaction status and recording your Rentora booking
-              {fallbackRef ? ` (${fallbackRef})` : ""} in MongoDB...
+              Retrieving confirmation details
+              {bookingRef ? ` for ${bookingRef}` : ""}...
             </p>
           </div>
         </div>
@@ -107,7 +83,7 @@ export function PaymentSuccessView() {
     );
   }
 
-  if (status === "error" || !booking || !payment) {
+  if (!booking || !payment) {
     return (
       <section className="py-20">
         <div className="rentora-container">
@@ -116,10 +92,14 @@ export function PaymentSuccessView() {
               <AlertTriangle className="size-7" />
             </span>
             <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-              Payment Confirmation Needed
+              Receipt Not Found
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {errorMsg || "We couldn't verify this Stripe Checkout session."}
+              We couldn&apos;t find a booking matching{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">
+                {bookingRef || "this link"}
+              </code>
+              . Browse available equipment to place a new booking.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
@@ -147,6 +127,8 @@ export function PaymentSuccessView() {
     );
   }
 
+  const stripePoishaAmount = toStripeBdtAmount(payment.amount);
+
   return (
     <section className="bg-[#F5F5F8] py-14 sm:py-18 dark:bg-[#0E0A21]">
       <div className="rentora-container">
@@ -168,14 +150,14 @@ export function PaymentSuccessView() {
             </motion.span>
             <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold tracking-wider text-[#A7F000] uppercase">
               <ShieldCheck className="size-3.5" />
-              Stripe Payment Confirmed
+              Payment Successful
             </span>
             <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight">
               Booking Confirmed!
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm text-white/80">
-              Your payment has been settled via Stripe Checkout and logged to
-              your Rentora payment history.
+              Your equipment reservation is confirmed and recorded in your
+              Rentora payment history.
             </p>
           </div>
 
@@ -245,14 +227,31 @@ export function PaymentSuccessView() {
                 </div>
               )}
 
+              {booking.customerPhone && (
+                <div className="flex items-start justify-between gap-4 py-3.5">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                    <Phone className="size-4 text-[#301078] dark:text-[#A7F000]" />
+                    Contact Number
+                  </span>
+                  <span className="text-right font-semibold text-foreground tabular-nums">
+                    {booking.customerPhone}
+                  </span>
+                </div>
+              )}
+
               <div className="flex items-start justify-between gap-4 py-3.5">
                 <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                   <CreditCard className="size-4 text-[#301078] dark:text-[#A7F000]" />
-                  Stripe Transaction ID
+                  Stripe Transaction
                 </span>
-                <span className="max-w-[230px] truncate font-mono text-xs font-semibold text-foreground">
-                  {payment.transactionId}
-                </span>
+                <div className="text-right">
+                  <p className="font-mono text-xs font-semibold text-foreground">
+                    {payment.transactionId}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {payment.method} &bull; {stripePoishaAmount.toLocaleString()} poisha (bdt)
+                  </p>
+                </div>
               </div>
             </div>
 

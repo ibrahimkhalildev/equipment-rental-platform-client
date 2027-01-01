@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -29,6 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
+import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, UserProfile } from "@/types";
 
 function getIsoDateOffset(daysFromToday: number): string {
@@ -139,10 +141,12 @@ export function BookingModal({
   item,
   user,
 }: BookingModalProps) {
+  const router = useRouter();
+  const { createBooking } = useAppStore();
   const [todayIso] = React.useState(() => getIsoDateOffset(0));
   const [defaultStart] = React.useState(() => getIsoDateOffset(1));
   const [defaultEnd] = React.useState(() => getIsoDateOffset(3));
-  const [redirectingToStripe, setRedirectingToStripe] = React.useState(false);
+  const [processingCheckout, setProcessingCheckout] = React.useState(false);
 
   const {
     register,
@@ -201,58 +205,36 @@ export function BookingModal({
     const { perUnitCost: unitTotal } = calculateDurationCostPerUnit(item, days);
     const computedTotal = unitTotal * values.requiredQuantity;
 
-    setRedirectingToStripe(true);
-    try {
-      const response = await fetch("/api/stripe/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          equipmentId: item.id,
-          equipmentName: item.name,
-          equipmentImage: item.image,
-          equipmentCategory: item.category,
-          ownerId: item.owner.id,
-          ownerName: item.owner.name,
-          ownerEmail: item.owner.email,
-          rentalType: item.rentalType,
-          unitPrice: item.rentalPrice,
-          rentalStartDate: values.rentalStartDate,
-          rentalEndDate: values.rentalEndDate,
-          rentalDays: days,
-          requiredQuantity: values.requiredQuantity,
-          availableQuantity: item.availableQuantity,
-          totalAmount: computedTotal,
-          contactNumber: values.contactNumber,
-          deliveryAddress: values.deliveryAddress,
-          additionalNotes: values.additionalNotes ?? "",
-          customerId: user.id,
-          customerName: user.name,
-          customerEmail: user.email,
-        }),
-      });
+    setProcessingCheckout(true);
+    await new Promise((resolve) => setTimeout(resolve, 650));
 
-      const payload = (await response.json()) as {
-        url?: string;
-        bookingRef?: string;
-        error?: string;
-      };
+    const created = createBooking({
+      equipmentId: item.id,
+      rentalStartDate: values.rentalStartDate,
+      rentalEndDate: values.rentalEndDate,
+      requiredQuantity: values.requiredQuantity,
+      contactNumber: values.contactNumber,
+      deliveryAddress: values.deliveryAddress,
+      additionalNotes: values.additionalNotes ?? "",
+      totalAmount: computedTotal,
+    });
 
-      if (!response.ok || !payload.url) {
-        toast.error(
-          payload.error ?? "Unable to start Stripe Checkout. Please try again."
-        );
-        setRedirectingToStripe(false);
-        return;
-      }
-
-      toast.success(
-        `Booking ${payload.bookingRef ?? ""} reserved — redirecting to Stripe Checkout...`
+    if (!created) {
+      toast.error(
+        "Unable to confirm booking right now. Please verify stock and try again."
       );
-      window.location.assign(payload.url);
-    } catch {
-      toast.error("Network error starting Stripe Checkout. Please try again.");
-      setRedirectingToStripe(false);
+      setProcessingCheckout(false);
+      return;
     }
+
+    toast.success(
+      `Payment confirmed! Booking ${created.bookingRef} (${formatBDT(computedTotal)}) is active.`
+    );
+    setProcessingCheckout(false);
+    onOpenChange(false);
+    router.push(
+      `/payment/success?booking_ref=${encodeURIComponent(created.bookingRef)}`
+    );
   };
 
   const inputClass =
@@ -507,7 +489,7 @@ export function BookingModal({
             <Button
               type="button"
               variant="outline"
-              disabled={isSubmitting || redirectingToStripe}
+              disabled={isSubmitting || processingCheckout}
               onClick={() => onOpenChange(false)}
               className="rounded-xl"
             >
@@ -521,14 +503,14 @@ export function BookingModal({
                 !stockSufficient ||
                 rentalDays < 1 ||
                 isSubmitting ||
-                redirectingToStripe
+                processingCheckout
               }
               className="rounded-xl font-bold"
             >
-              {isSubmitting || redirectingToStripe ? (
+              {isSubmitting || processingCheckout ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Opening Stripe Checkout...
+                  Confirming Payment...
                 </>
               ) : (
                 <>
