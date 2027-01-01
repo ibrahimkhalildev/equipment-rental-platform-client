@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { OwnerAddEquipmentView } from "@/components/dashboard/owner/owner-add-equipment-view";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Add Equipment — Owner Dashboard",
   description:

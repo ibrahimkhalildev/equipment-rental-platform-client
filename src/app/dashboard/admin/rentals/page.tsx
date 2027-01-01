@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { AdminRentalsView } from "@/components/dashboard/admin/admin-rentals-view";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "All Rentals — Admin Dashboard",
   description:

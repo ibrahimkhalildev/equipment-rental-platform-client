@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ProfileSettingsView } from "@/components/dashboard/profile-settings-view";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "My Profile — Owner Dashboard",
   description:

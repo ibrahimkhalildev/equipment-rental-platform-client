@@ -279,6 +279,19 @@ function appendQueryParam(path: string, key: string, value: string): string {
   return `${safePath}${separator}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
 }
 
+function formatAuthError(
+  error: { status?: number; message?: string } | null | undefined,
+  fallback: string
+): string {
+  if (error?.message && error.message.trim().length > 0) {
+    return error.message;
+  }
+  if (typeof error?.status === "number" && error.status >= 500) {
+    return "Authentication server error (500). Please check MongoDB connection and deployment environment variables.";
+  }
+  return fallback;
+}
+
 interface AppStoreContextValue {
   user: UserProfile | null;
   isHydrated: boolean;
@@ -454,7 +467,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ok: false,
-          error: res.error?.message ?? "Invalid email or password.",
+          error: formatAuthError(res.error, "Invalid email or password."),
         };
       } catch {
         if (DEMO_EMAILS.has(normalized) && password === "Password123") {
@@ -495,9 +508,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         if (res.error || !res.data?.user) {
           return {
             ok: false,
-            error:
-              res.error?.message ??
-              "Could not create your account. This email may already be registered.",
+            error: formatAuthError(
+              res.error,
+              "Could not create your account. This email may already be registered."
+            ),
           };
         }
 
@@ -553,9 +567,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       if (res.error) {
         return {
           ok: false,
-          error:
-            res.error.message ??
-            "Could not start Google sign-in. Check your Google OAuth configuration.",
+          error: formatAuthError(
+            res.error,
+            "Could not start Google sign-in. Check your Google OAuth configuration."
+          ),
         };
       }
 

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CustomerFavoritesView } from "@/components/dashboard/customer/customer-favorites-view";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Saved Favorites — Customer Dashboard",
   description:

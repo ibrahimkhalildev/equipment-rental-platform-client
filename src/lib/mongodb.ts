@@ -17,15 +17,11 @@ export function getMongoClient(): MongoClient {
     );
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    if (!globalThis.__rentoraMongoClient) {
-      globalThis.__rentoraMongoClient = new MongoClient(uri);
-    }
-    return globalThis.__rentoraMongoClient;
-  }
-
   if (!globalThis.__rentoraMongoClient) {
-    globalThis.__rentoraMongoClient = new MongoClient(uri);
+    globalThis.__rentoraMongoClient = new MongoClient(uri, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 8000,
+    });
   }
   return globalThis.__rentoraMongoClient;
 }

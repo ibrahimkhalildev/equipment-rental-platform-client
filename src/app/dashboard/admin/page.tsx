@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { AdminAnalyticsView } from "@/components/dashboard/admin/admin-analytics-view";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Admin Dashboard — Platform Analytics",
   description:
