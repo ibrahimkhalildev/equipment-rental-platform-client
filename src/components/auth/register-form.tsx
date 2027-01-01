@@ -26,10 +26,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { Button } from "@/components/ui/button";
-import {
-  getDashboardPathForRole,
-  useAppStore,
-} from "@/providers/app-store-provider";
+import { useAppStore } from "@/providers/app-store-provider";
 
 const registerSchema = z.object({
   name: z
@@ -223,7 +220,7 @@ export function RegisterForm() {
     }
 
     toast.success(`Welcome to Rentora, ${result.user.name}! Your account is ready.`);
-    router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+    router.push(safeRedirect ?? "/");
   };
 
   const onInvalid = () => {
@@ -233,14 +230,19 @@ export function RegisterForm() {
   const handleGoogleSignUp = async () => {
     setGoogleLoading(true);
     try {
-      const result = await loginWithGoogle();
-      if (result.ok) {
+      const result = await loginWithGoogle(safeRedirect ?? "/");
+      if (!result.ok) {
+        toast.error(result.error ?? "Google sign-up failed. Please try again.");
+        setGoogleLoading(false);
+        return;
+      }
+      if (!result.redirected && result.user) {
         toast.success(`Signed up with Google as ${result.user.name}`);
-        router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+        router.push(safeRedirect ?? "/");
+        setGoogleLoading(false);
       }
     } catch {
       toast.error("Google sign-up failed. Please try again.");
-    } finally {
       setGoogleLoading(false);
     }
   };

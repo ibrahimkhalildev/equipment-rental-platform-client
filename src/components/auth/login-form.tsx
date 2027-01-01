@@ -20,10 +20,7 @@ import {
 import { toast } from "sonner";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { Button } from "@/components/ui/button";
-import {
-  getDashboardPathForRole,
-  useAppStore,
-} from "@/providers/app-store-provider";
+import { useAppStore } from "@/providers/app-store-provider";
 
 const loginSchema = z.object({
   email: z
@@ -113,20 +110,25 @@ export function LoginForm() {
       return;
     }
     toast.success(`Welcome back, ${result.user.name}!`);
-    router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+    router.push(safeRedirect ?? "/");
   };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     try {
-      const result = await loginWithGoogle();
-      if (result.ok) {
+      const result = await loginWithGoogle(safeRedirect ?? "/");
+      if (!result.ok) {
+        toast.error(result.error ?? "Google sign-in failed. Please try again.");
+        setGoogleLoading(false);
+        return;
+      }
+      if (!result.redirected && result.user) {
         toast.success(`Signed in with Google as ${result.user.name}`);
-        router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+        router.push(safeRedirect ?? "/");
+        setGoogleLoading(false);
       }
     } catch {
       toast.error("Google sign-in failed. Please try again.");
-    } finally {
       setGoogleLoading(false);
     }
   };

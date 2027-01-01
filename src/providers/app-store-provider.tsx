@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { authClient } from "@/lib/auth-client";
 import {
   SEED_BOOKINGS,
   SEED_EQUIPMENT,
@@ -120,6 +121,25 @@ interface NewBookingInput {
   totalAmount: number;
 }
 
+const DEMO_EMAILS = new Set([
+  "nadia.rahman@rentora.io",
+  "tariq@apexfleet.com",
+  "admin@rentora.com",
+]);
+
+function normalizeUserRole(role: unknown): UserRole {
+  if (role === "admin" || role === "owner" || role === "customer") {
+    return role;
+  }
+  return "customer";
+}
+
+function appendQueryParam(path: string, key: string, value: string): string {
+  const safePath = path.startsWith("/") ? path : "/";
+  const separator = safePath.includes("?") ? "&" : "?";
+  return `${safePath}${separator}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+}
+
 interface AppStoreContextValue {
   user: UserProfile | null;
   isHydrated: boolean;
@@ -131,8 +151,10 @@ interface AppStoreContextValue {
   favoriteIds: string[];
   login: (input: LoginInput) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>;
   register: (input: RegisterInput) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>;
-  loginWithGoogle: () => Promise<{ ok: boolean; user: UserProfile }>;
-  logout: () => void;
+  loginWithGoogle: (
+    callbackURL?: string
+  ) => Promise<{ ok: boolean; error?: string; redirected?: boolean; user?: UserProfile }>;
+  logout: () => Promise<void>;
   switchPreviewRole: (role: UserRole | "guest") => void;
   updateProfile: (patch: Partial<Pick<UserProfile, "name" | "photo" | "phone" | "address">>) => void;
   toggleFavorite: (equipmentId: string) => boolean;
@@ -161,12 +183,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [bookings, setBookings] = React.useState<Booking[]>(SEED_BOOKINGS);
   const [payments, setPayments] = React.useState<PaymentRecord[]>(SEED_PAYMENTS);
 
-  const isHydrated = React.useSyncExternalStore(
+  const isClientHydrated = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-  const user = React.useSyncExternalStore(
+  const previewUser = React.useSyncExternalStore(
     subscribeStorage,
     getSessionSnapshot,
     () => null
@@ -176,6 +198,40 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     getFavoritesSnapshot,
     () => DEFAULT_FAVORITES
   );
+
+  const {
+    data: authSession,
+    isPending: isAuthSessionPending,
+    refetch: refetchAuthSession,
+  } = authClient.useSession();
+
+  const authUser = React.useMemo<UserProfile | null>(() => {
+    const raw = authSession?.user;
+    if (!raw) return null;
+    const extended = raw as typeof raw & {
+      role?: unknown;
+      phone?: unknown;
+      address?: unknown;
+    };
+    const createdAtValue = raw.createdAt
+      ? new Date(raw.createdAt).toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+
+    return {
+      id: raw.id,
+      name: raw.name || raw.email.split("@")[0],
+      email: raw.email,
+      role: normalizeUserRole(extended.role),
+      photo: raw.image || "/images/brand/rentora-mark.png",
+      phone: typeof extended.phone === "string" ? extended.phone : "",
+      address: typeof extended.address === "string" ? extended.address : "",
+      createdAt: createdAtValue,
+      verified: Boolean(raw.emailVerified),
+    };
+  }, [authSession]);
+
+  const user = authUser ?? previewUser;
+  const isHydrated = isClientHydrated && !isAuthSessionPending;
 
   const persistUser = React.useCallback((nextUser: UserProfile | null) => {
     try {
@@ -201,27 +257,65 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: "Please enter both email and password." };
       }
       const normalized = email.trim().toLowerCase();
-      const matched = users.find((u) => u.email.toLowerCase() === normalized);
-      if (matched) {
-        persistUser(matched);
-        return { ok: true, user: matched };
+
+      try {
+        const res = await authClient.signIn.email({
+          email: normalized,
+          password,
+        });
+
+        if (!res.error && res.data?.user) {
+          persistUser(null);
+          await refetchAuthSession();
+          const signedIn = res.data.user as typeof res.data.user & {
+            role?: unknown;
+            phone?: unknown;
+            address?: unknown;
+          };
+          const mapped: UserProfile = {
+            id: signedIn.id,
+            name: signedIn.name || normalized.split("@")[0],
+            email: signedIn.email,
+            role: normalizeUserRole(signedIn.role),
+            photo: signedIn.image || "/images/brand/rentora-mark.png",
+            phone: typeof signedIn.phone === "string" ? signedIn.phone : "",
+            address: typeof signedIn.address === "string" ? signedIn.address : "",
+            createdAt: signedIn.createdAt
+              ? new Date(signedIn.createdAt).toISOString().slice(0, 10)
+              : new Date().toISOString().slice(0, 10),
+            verified: Boolean(signedIn.emailVerified),
+          };
+          return { ok: true, user: mapped };
+        }
+
+        // Preserve Quick Demo preview accounts if not seeded in MongoDB
+        if (DEMO_EMAILS.has(normalized) && password === "Password123") {
+          const matched = users.find((u) => u.email.toLowerCase() === normalized);
+          if (matched) {
+            persistUser(matched);
+            return { ok: true, user: matched };
+          }
+        }
+
+        return {
+          ok: false,
+          error: res.error?.message ?? "Invalid email or password.",
+        };
+      } catch {
+        if (DEMO_EMAILS.has(normalized) && password === "Password123") {
+          const matched = users.find((u) => u.email.toLowerCase() === normalized);
+          if (matched) {
+            persistUser(matched);
+            return { ok: true, user: matched };
+          }
+        }
+        return {
+          ok: false,
+          error: "Could not connect to the authentication server. Please try again.",
+        };
       }
-      const fallbackUser: UserProfile = {
-        id: `usr-${Date.now()}`,
-        name: normalized.split("@")[0].replace(/[._-]/g, " "),
-        email: normalized,
-        role: "customer",
-        photo: "/images/brand/rentora-mark.png",
-        phone: "+880 1700-000000",
-        address: "Dhaka, Bangladesh",
-        createdAt: new Date().toISOString().slice(0, 10),
-        verified: true,
-      };
-      setUsers((prev) => [fallbackUser, ...prev]);
-      persistUser(fallbackUser);
-      return { ok: true, user: fallbackUser };
     },
-    [users, persistUser]
+    [users, persistUser, refetchAuthSession]
   );
 
   const register = React.useCallback(
@@ -234,42 +328,102 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         };
       }
       const normalized = email.trim().toLowerCase();
-      if (users.some((u) => u.email.toLowerCase() === normalized)) {
-        return { ok: false, error: "An account with this email already exists." };
+
+      try {
+        const res = await authClient.signUp.email({
+          name: name.trim(),
+          email: normalized,
+          password,
+          image: photo.trim() || undefined,
+        });
+
+        if (res.error || !res.data?.user) {
+          return {
+            ok: false,
+            error:
+              res.error?.message ??
+              "Could not create your account. This email may already be registered.",
+          };
+        }
+
+        persistUser(null);
+        await refetchAuthSession();
+
+        const createdRaw = res.data.user as typeof res.data.user & {
+          role?: unknown;
+        };
+        const created: UserProfile = {
+          id: createdRaw.id,
+          name: createdRaw.name || name.trim(),
+          email: createdRaw.email,
+          role: normalizeUserRole(createdRaw.role),
+          photo: createdRaw.image || photo.trim() || "/images/brand/rentora-mark.png",
+          phone: "",
+          address: "",
+          createdAt: createdRaw.createdAt
+            ? new Date(createdRaw.createdAt).toISOString().slice(0, 10)
+            : new Date().toISOString().slice(0, 10),
+          verified: Boolean(createdRaw.emailVerified),
+        };
+        setUsers((prev) =>
+          prev.some((u) => u.email.toLowerCase() === created.email.toLowerCase())
+            ? prev
+            : [created, ...prev]
+        );
+        return { ok: true, user: created };
+      } catch {
+        return {
+          ok: false,
+          error: "Could not reach the authentication server. Please try again.",
+        };
       }
-      const created: UserProfile = {
-        id: `usr-${Date.now()}`,
-        name: name.trim(),
-        email: normalized,
-        role: "customer",
-        photo: photo.trim() || "/images/brand/rentora-mark.png",
-        phone: "",
-        address: "",
-        createdAt: new Date().toISOString().slice(0, 10),
-        verified: true,
-      };
-      setUsers((prev) => [created, ...prev]);
-      persistUser(created);
-      return { ok: true, user: created };
     },
-    [users, persistUser]
+    [persistUser, refetchAuthSession]
   );
 
-  const loginWithGoogle = React.useCallback(async () => {
-    const googleCustomer =
-      users.find((u) => u.role === "customer") ?? SEED_USERS[0];
-    persistUser(googleCustomer);
-    return { ok: true, user: googleCustomer };
-  }, [users, persistUser]);
+  const loginWithGoogle = React.useCallback(async (callbackURL?: string) => {
+    const targetPath = callbackURL && callbackURL.startsWith("/") ? callbackURL : "/";
+    const callbackWithToast = appendQueryParam(targetPath, "auth", "google-success");
 
-  const logout = React.useCallback(() => {
+    try {
+      const res = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: callbackWithToast,
+        errorCallbackURL: "/login?error=google-auth-failed",
+      });
+
+      if (res.error) {
+        return {
+          ok: false,
+          error:
+            res.error.message ??
+            "Could not start Google sign-in. Check your Google OAuth configuration.",
+        };
+      }
+
+      return { ok: true, redirected: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Could not reach Google sign-in. Please try again.",
+      };
+    }
+  }, []);
+
+  const logout = React.useCallback(async () => {
     persistUser(null);
-  }, [persistUser]);
+    try {
+      await authClient.signOut();
+      await refetchAuthSession();
+    } catch {
+      // Local preview state is already cleared
+    }
+  }, [persistUser, refetchAuthSession]);
 
   const switchPreviewRole = React.useCallback(
     (role: UserRole | "guest") => {
       if (role === "guest") {
-        persistUser(null);
+        void logout();
         return;
       }
       const target =
@@ -278,17 +432,29 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         SEED_USERS[0];
       persistUser(target);
     },
-    [users, persistUser]
+    [users, persistUser, logout]
   );
 
   const updateProfile = React.useCallback(
     (patch: Partial<Pick<UserProfile, "name" | "photo" | "phone" | "address">>) => {
       if (!user) return;
       const updated: UserProfile = { ...user, ...patch };
-      persistUser(updated);
+      if (authUser) {
+        void authClient
+          .updateUser({
+            ...(patch.name !== undefined ? { name: patch.name } : {}),
+            ...(patch.photo !== undefined ? { image: patch.photo } : {}),
+            ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+            ...(patch.address !== undefined ? { address: patch.address } : {}),
+          })
+          .then(() => refetchAuthSession())
+          .catch(() => undefined);
+      } else {
+        persistUser(updated);
+      }
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
     },
-    [user, persistUser]
+    [user, authUser, persistUser, refetchAuthSession]
   );
 
   const toggleFavorite = React.useCallback((equipmentId: string) => {

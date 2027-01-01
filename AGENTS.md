@@ -130,8 +130,10 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - `/how-it-works` — Animated workflow guide with Renter/Owner Hero Dispatch Simulator, scroll-scrubbed 4-step timeline with interactive previews, live Booking Cost & Stock Simulator, 3-role Trust Architecture, categorized FAQ accordion, and 4-image CTA fleet slider.
 - `/about` — Animated About Us page with scroll-parallax 3-photo hero mosaic, count-up impact counters, interactive Old Way vs Rentora comparison, Operating Standards, clickable 5-hub Regional Dispatch Network map, stewardship cards, UpperCodes studio showcase, and 4-image CTA fleet slider.
 - `/contact` — Dispatch & Support page with compact hotline hero band, topic-aware React Hook Form + Zod inquiry form (with account autofill & ticket confirmation), copy-to-clipboard direct channels, UpperCodes technical desk, interactive 3-location Office & Yard directory, self-service shortcuts, and animated support FAQ.
-- `/login` — Split-screen authentication page with Zod validation and Google sign-in.
-- `/register` — Split-screen registration page with Name, Email, Photo (server-proxied imgbb upload via `/api/upload/imgbb` or direct image URL with live preview), live password policy validation (6+ chars, uppercase & lowercase), Google OAuth (`customer` default role), and `/login` link.
+- `/login` — Split-screen authentication page with Zod validation and real BetterAuth Email/Password + Google OAuth sign-in.
+- `/register` — Split-screen registration page with Name, Email, Photo (server-proxied imgbb upload via `/api/upload/imgbb` or direct image URL with live preview), live password policy validation (6+ chars, uppercase & lowercase), real BetterAuth Email/Password + Google OAuth sign-up (`customer` default role), and `/login` link.
+- `/api/auth/[...all]` — BetterAuth Catch-All Route Handler backed by MongoDB (`equipment_rental_db`, plural collections `users`, `sessions`, `accounts`, `verifications`) with Google OAuth, Email/Password (min 6 chars), `role: "customer"` default (`input: false`), dynamic multi-host `baseURL` (`localhost:3000` + `rentora-tools.vercel.app`), and `nextCookies()`.
+- `/api/upload/imgbb` — Server-side imgbb image upload proxy keeping `IMAGE_BB_API_KEY` private.
 
 ### Upcoming Routes
 - `/equipment/[id]` — Private equipment detail page, MongoDB favorites sync, Booking modal, and Stripe Checkout flow + Payment Success page.

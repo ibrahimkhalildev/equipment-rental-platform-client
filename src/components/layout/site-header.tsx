@@ -56,12 +56,16 @@ export function SiteHeader() {
   const dashboardHref = user ? getDashboardPathForRole(user.role) : "/dashboard/customer";
   const profileHref = `${dashboardHref}/profile`;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.success("Logged out successfully");
     setMobileOpen(false);
     router.push("/");
   };
+
+  const hasCustomAvatar = Boolean(
+    user?.photo && /^https?:\/\//i.test(user.photo)
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-white/95 backdrop-blur-md transition-colors dark:bg-[#17113B]/95">
@@ -142,9 +146,19 @@ export function SiteHeader() {
                       />
                     }
                   >
-                    <span className="flex size-6.5 items-center justify-center rounded-full bg-[#301078] text-xs font-bold text-[#A7F000]">
-                      {user.name.slice(0, 2).toUpperCase()}
-                    </span>
+                    {hasCustomAvatar && user ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={user.photo}
+                        alt={user.name}
+                        referrerPolicy="no-referrer"
+                        className="size-6.5 rounded-full object-cover ring-1 ring-[#301078]/25 dark:ring-[#A7F000]/40"
+                      />
+                    ) : (
+                      <span className="flex size-6.5 items-center justify-center rounded-full bg-[#301078] text-xs font-bold text-[#A7F000]">
+                        {user.name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
                     <span className="max-w-24 truncate text-xs font-semibold text-foreground">
                       {user.name.split(" ")[0]}
                     </span>
