@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowRight,
   Banknote,
   Bell,
   Bookmark,
@@ -24,20 +23,13 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Star,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { EquipmentCard } from "@/components/equipment/equipment-card";
+import { EquipmentCompareModal } from "@/components/equipment/equipment-compare-modal";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -441,7 +433,10 @@ export function EquipmentCatalogView() {
   };
 
   const comparedItems = React.useMemo(
-    () => approvedEquipment.filter((e) => compareIds.includes(e.id)),
+    () =>
+      compareIds
+        .map((id) => approvedEquipment.find((e) => e.id === id))
+        .filter((item): item is Equipment => Boolean(item)),
     [approvedEquipment, compareIds]
   );
 
@@ -1303,104 +1298,17 @@ export function EquipmentCatalogView() {
       )}
 
       {/* Side-by-Side Comparison Modal */}
-      <Dialog open={compareDialogOpen} onOpenChange={setCompareDialogOpen}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="font-heading text-xl font-extrabold uppercase">
-              Rentora Equipment Comparison
-            </DialogTitle>
-            <DialogDescription>
-              Compare pricing tiers, stock availability, condition, and owner
-              ratings side by side.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {comparedItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
-              >
-                <div className="relative aspect-[16/10] w-full">
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    className="object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleToggleCompare(item.id)}
-                    aria-label={`Remove ${item.name} from comparison`}
-                    className="absolute top-2 right-2 flex size-7 cursor-pointer items-center justify-center rounded-full bg-[#17113B]/85 text-white hover:bg-red-600"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-                <div className="flex flex-1 flex-col p-4 text-xs">
-                  <p className="font-heading text-sm font-bold text-foreground">
-                    {item.name}
-                  </p>
-                  <p className="mt-0.5 text-muted-foreground">{item.category}</p>
-
-                  <dl className="mt-3 space-y-2 border-t border-border pt-3 tabular-nums">
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Base Rate</dt>
-                      <dd className="font-bold text-[#301078] dark:text-[#A7F000]">
-                        {formatBDT(item.rentalPrice)} / {item.rentalType}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Weekly Plan</dt>
-                      <dd className="font-semibold">
-                        {formatBDT(item.weeklyPrice)}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Monthly Plan</dt>
-                      <dd className="font-semibold">
-                        {formatBDT(item.monthlyPrice)}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Stock Ready</dt>
-                      <dd className="font-semibold">
-                        {item.availableQuantity} unit(s)
-                      </dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Condition</dt>
-                      <dd className="font-semibold">{item.condition}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Location</dt>
-                      <dd className="truncate font-semibold">{item.location}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt className="text-muted-foreground">Rating</dt>
-                      <dd className="inline-flex items-center gap-1 font-semibold">
-                        <Star className="size-3 fill-amber-400 text-amber-400" />
-                        {item.rating.toFixed(1)}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <Button
-                    type="button"
-                    variant="lime"
-                    size="sm"
-                    onClick={() => handleCompareNavigate(item.id)}
-                    className="mt-4 w-full rounded-xl"
-                  >
-                    View Details
-                    <ArrowRight className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <EquipmentCompareModal
+        open={compareDialogOpen}
+        onOpenChange={setCompareDialogOpen}
+        items={comparedItems}
+        onRemove={handleToggleCompare}
+        onClearAll={() => {
+          setCompareIds([]);
+          setCompareDialogOpen(false);
+        }}
+        onViewDetails={handleCompareNavigate}
+      />
     </div>
   );
 }
