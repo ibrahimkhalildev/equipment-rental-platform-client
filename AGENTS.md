@@ -108,10 +108,10 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 ## Agent Workflow, Skills & Continuous Documentation
 
 - **Workspace Skills:** Read and apply relevant skills in `.agents/skills/` (currently `.agents/skills/frontend-design/SKILL.md`) before designing or refactoring UI.
-- **Continuous `AGENTS.md` Updates:** Keep this file updated as routes, design conventions, architecture decisions, or engineering rules evolve (never remove the auto-managed `nextjs-agent-rules` or `nextjs-agent-upgrade` blocks at the top).
+- **Continuous `AGENTS.md` Updates:** Keep this file updated occasionally when requested as routes, design conventions, architecture decisions, or engineering rules evolve (never remove the auto-managed `nextjs-agent-rules` or `nextjs-agent-upgrade` blocks at the top).
 - **Commit Messages After Every Task:** Always provide a clear, meaningful Git commit message matching the repository's descriptive style after completing each task.
-- **Code & Build Verification:** Before finishing changes, verify with `npx tsc --noEmit` (`npx.cmd` on Windows PowerShell), ESLint on modified/new files (following React Compiler rules such as avoiding synchronous `setState` inside `useEffect`), and `npm run build` (`npm.cmd`).
-- **Frontend-First Development Phase:** Complete all remaining frontend pages and interactive user flows (checkout confirmation, dashboards, profile) using client-side state (`AppStoreProvider` + `localStorage` persistence) without building new backend/API endpoints until the frontend is complete; full backend API integration starts afterward.
+- **Code & Build Verification:** Run `npx tsc --noEmit` (`npx.cmd` on Windows PowerShell), ESLint on modified/new files (following React Compiler rules such as avoiding synchronous `setState` inside `useEffect`), and `npm run build` (`npm.cmd`) occasionally when requested rather than after every task.
+- **Frontend-First Development Phase:** Complete frontend pages and interactive user flows (checkout confirmation, dashboards, profile) using client-side state (`AppStoreProvider` + `localStorage` persistence) without building new backend/API endpoints until the frontend is complete; full backend API integration starts afterward.
 
 ## Established Rentora Design System & Patterns
 
@@ -128,7 +128,7 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 
 ### Implemented Routes
 - `/` — Full Rentora landing page (animated Hero slider, Stats strip, Categories, Featured Equipment, Live Booking Schedule & Plans, Why Choose Us & Haulage Planner, How It Works & Field Impact, Customer Reviews & Fleet Request).
-- `/equipment` — All Equipment catalog with search, multi-facet filtering, sorting, pagination, grid/list toggle, favorites, and side-by-side comparison.
+- `/equipment` — All Equipment catalog with search, multi-facet filtering, sorting, pagination, grid/list toggle, favorites, and visual side-by-side comparison matrix (`EquipmentCompareModal` with proportional BDT price bars, `Daily`/`Weekly`/`Monthly` plan spotlight, `Differences only` filter, verdict summary strip, and stock/rating bars).
 - `/equipment/[id]` — Private reload-safe equipment detail page with image gallery, technical specs, owner profile, rental terms, Favorites toggle, and Zod-validated Booking Modal with duration × quantity BDT math, live stock checks, and frontend-only Stripe Checkout completion.
 - `/payment/success` — Reload-safe Payment Success confirmation receipt page backed by persisted `AppStoreProvider` bookings & BDT payment records (ready for backend Stripe verification hookup later).
 - `/how-it-works` — Animated workflow guide with Renter/Owner Hero Dispatch Simulator, scroll-scrubbed 4-step timeline with interactive previews, live Booking Cost & Stock Simulator, 3-role Trust Architecture, categorized FAQ accordion, and 4-image CTA fleet slider.
@@ -136,9 +136,96 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - `/contact` — Dispatch & Support page with compact hotline hero band, topic-aware React Hook Form + Zod inquiry form (with account autofill & ticket confirmation), copy-to-clipboard direct channels, UpperCodes technical desk, interactive 3-location Office & Yard directory, self-service shortcuts, and animated support FAQ.
 - `/login` — Split-screen authentication page with Zod validation and real BetterAuth Email/Password + Google OAuth sign-in.
 - `/register` — Split-screen registration page with Name, Email, Photo (server-proxied imgbb upload via `/api/upload/imgbb` or direct image URL with live preview), live password policy validation (6+ chars, uppercase & lowercase), real BetterAuth Email/Password + Google OAuth sign-up (`customer` default role), and `/login` link.
+- `/dashboard/customer`, `/dashboard/customer/favorites`, `/dashboard/customer/profile` — Role-protected Customer Dashboard with My Rentals history table, saved Favorites manager, and shared Profile settings (`DashboardShell` + `ProfileSettingsView`).
+- `/dashboard/owner`, `/dashboard/owner/add-equipment`, `/dashboard/owner/my-equipment`, `/dashboard/owner/rentals`, `/dashboard/owner/profile` — Role-protected Owner Dashboard with Recharts BDT earnings analytics, imgbb-backed Add Equipment form, inventory CRUD management modals, bookings status manager, and shared Profile settings.
+- `/dashboard/admin`, `/dashboard/admin/users`, `/dashboard/admin/equipment`, `/dashboard/admin/rentals`, `/dashboard/admin/profile` — Role-protected Admin Dashboard with platform-wide Recharts analytics, user directory with role updates, `Pending`/`Approved`/`Rejected` equipment moderation table, platform-wide rentals view, and shared Profile settings.
 - `/api/auth/[...all]` — BetterAuth Catch-All Route Handler backed by MongoDB (`equipment_rental_db`, plural collections `users`, `sessions`, `accounts`, `verifications`) with Google OAuth, Email/Password (min 6 chars), `role: "customer"` default (`input: false`), dynamic multi-host `baseURL` (`localhost:3000` + `rentora-tools.vercel.app`), and `nextCookies()`.
 - `/api/upload/imgbb` — Server-side imgbb image upload proxy keeping `IMAGE_BB_API_KEY` private.
 - `/api/favorites`, `/api/stripe/checkout`, `/api/stripe/verify` — Server-side MongoDB Favorites persistence and Stripe Checkout session creation & verification routes.
 
-### Upcoming Routes
-- `/dashboard/customer`, `/dashboard/owner`, `/dashboard/admin` — Role-protected dashboards (rentals, favorites, analytics charts, equipment CRUD, moderation, user directory, shared profile).
+### Upcoming Phase
+- **Backend API Integration:** Replace frontend-first `AppStoreProvider` / `localStorage` persistence for checkout confirmation, bookings, equipment CRUD, moderation, and role dashboards with live Express.js + MongoDB REST API endpoints and Stripe Checkout verification.
+
+## Detailed Project Workflow
+
+### 1. Development Phases
+
+1. **Phase 1 — Frontend-First UI & Auth Foundation *(Current / Completed)***
+   - Public marketing & discovery pages (`/`, `/equipment`, `/how-it-works`, `/about`, `/contact`), authentication pages (`/login`, `/register`), private equipment detail & checkout confirmation (`/equipment/[id]`, `/payment/success`), and all three role dashboards (`/dashboard/customer/*`, `/dashboard/owner/*`, `/dashboard/admin/*`).
+   - Real **BetterAuth** authentication backed by MongoDB (`equipment_rental_db`), server-proxied **imgbb** uploads (`/api/upload/imgbb`), and client-side state persisted in `AppStoreProvider` + `localStorage` so every interactive flow works end to end before the Express backend is connected.
+2. **Phase 2 — Express.js + MongoDB Backend Integration *(Upcoming)***
+   - Connect catalog search/filtering/sorting/pagination, favorites, equipment CRUD, admin approval moderation, user role management, bookings, and analytics KPIs to the separate Express.js + MongoDB REST API secured by RBAC middlewares (`verifyToken`, `verifyRenter`, `verifyOwner`, `verifyAdmin`).
+   - Switch booking checkout from frontend-only confirmation to live Stripe Checkout (`currency: "bdt"`, amounts in poisha via `toStripeBdtAmount()`) with server-side payment verification and `payments` collection persistence.
+3. **Phase 3 — Production QA & Deployment**
+   - Verify environment variables, allowed origins, `next.config.ts` image hosts, reload stability across every public/private route, zero CORS/404/504 errors, responsive layouts, Light/Dark contrast, and up-to-date `README.md`.
+
+### 2. End-to-End Marketplace Flow
+
+1. **Account Onboarding (`/register` or `/login`):**
+   - Users register with Name, Email, Photo (direct URL or `/api/upload/imgbb`), and Password (6+ chars, uppercase + lowercase), or continue with Google OAuth (`customer` role assigned by default).
+   - BetterAuth persists accounts in MongoDB `equipment_rental_db` using plural collections (`users`, `sessions`, `accounts`, `verifications`).
+   - After login/registration, users redirect to their role dashboard via `getDashboardPathForRole(role)`.
+2. **Owner Inventory Submission (`/dashboard/owner/add-equipment`):**
+   - Owners submit machine details, `Daily`/`Weekly`/`Monthly` BDT pricing, stock count, condition, brand/model, image (via imgbb proxy), and rental terms.
+   - New listings start with `status: "Pending"` and do **not** appear in the public catalog until approved.
+3. **Admin Moderation (`/dashboard/admin/equipment`):**
+   - Admins review `Pending` submissions and set status to `Approved` or `Rejected` (or update/delete listings). Only `Approved` items appear on `/` Featured Equipment and `/equipment`.
+4. **Discovery & Comparison (`/equipment`):**
+   - Visitors search, filter (category, rental type, price range, availability), sort, paginate, toggle favorites, and select up to 3 machines to compare in `EquipmentCompareModal` (aligned matrix with proportional BDT bars, plan spotlight, `Differences only` toggle, stock/rating bars, and verdict summary).
+5. **Detail Review, Booking & Payment (`/equipment/[id]` → `/payment/success`):**
+   - Guests clicking *View Details* on gated actions are directed to `/login` with return navigation; signed-in users inspect full specs, owner SLA, rental terms, and toggle Favorites.
+   - *Book Now* opens the Zod-validated booking modal, computes `duration × quantity` in BDT (`formatBDT()`), validates available stock, creates a booking + payment record (`currency: "BDT"`), updates stock, and directs to `/payment/success`.
+6. **Role-Based Fulfillment & Oversight:**
+   - **Customer (`/dashboard/customer`):** Tracks rental history, manages saved Favorites, and updates profile info.
+   - **Owner (`/dashboard/owner`):** Monitors Recharts BDT earnings KPIs, edits/deletes inventory, and updates booking statuses on owned machines.
+   - **Admin (`/dashboard/admin`):** Monitors platform-wide Recharts KPIs, manages user roles (`customer` / `owner` / `admin`), moderates equipment, and audits all platform rentals.
+
+### 3. Client State & Persistence Layer (`src/providers/app-store-provider.tsx`)
+
+During the frontend-first phase, `AppStoreProvider` stores synchronized state in `localStorage` with `storage`-event cross-tab updates (seeded from `src/data/mock-data.ts`):
+
+| Key | Purpose |
+| --- | --- |
+| `rentora_session_v1` | Active authenticated user snapshot hydrated with BetterAuth |
+| `rentora_favorites_v1` | Saved equipment IDs synced with `/equipment/[id]` and Customer Dashboard |
+| `rentora_equipment_v1` | Equipment catalog, owner submissions, and admin moderation state |
+| `rentora_bookings_v1` | Created rentals and booking status transitions |
+| `rentora_payments_v1` | Recorded BDT payment receipts displayed on `/payment/success` and dashboards |
+| `rentora_users_v1` | User directory and admin role updates |
+
+When integrating the Express backend in Phase 2, keep the `useAppStore()` hook API stable where possible and swap each `localStorage` mutation for authenticated REST API calls (plus TanStack Query caching via `src/providers/query-provider.tsx`).
+
+### 4. Key Codebase Directory Map
+
+- `src/app/` — Next.js App Router pages, route groups, and API routes (`/api/auth/[...all]`, `/api/upload/imgbb`, `/api/favorites`, `/api/stripe/checkout`, `/api/stripe/verify`).
+- `src/components/` — Feature-organized UI modules: `layout/`, `brand/`, `home/`, `equipment/`, `payment/`, `how-it-works/`, `about/`, `contact/`, `auth/`, `dashboard/` (`customer/`, `owner/`, `admin/`), and `ui/` (shadcn/ui primitives).
+- `src/lib/` — Core utilities: `auth.ts` (BetterAuth server config), `auth-client.ts` (client hooks), `mongodb.ts` (cached MongoDB client), `currency.ts` (`formatBDT`, `toStripeBdtAmount`), `highlighter.tsx`, and `utils.ts`.
+- `src/providers/` — `app-providers.tsx`, `app-store-provider.tsx`, `query-provider.tsx`, `theme-provider.tsx`.
+- `src/types/` — Shared TypeScript domain interfaces (`UserProfile`, `Equipment`, `Booking`, `PaymentRecord`, role and status unions).
+- `src/data/mock-data.ts` — Seed data for users, categories, equipment, bookings, payments, and reviews.
+
+### 5. Required Environment Variables (Names Only)
+
+Never commit `.env` or `.env.local` values. Expected variables include:
+
+- **Database & Auth:** `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- **Media Upload:** `IMAGE_BB_API_KEY` (server-only, consumed by `/api/upload/imgbb`)
+- **Payments:** `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+- **External API (Phase 2):** `NEXT_PUBLIC_API_URL` (Express.js backend base URL)
+
+### 6. Standard Agent Execution Workflow (Per Task)
+
+1. **Orient:** Inspect only the target files/components before editing; check `.agents/skills/frontend-design/SKILL.md` for UI design or refactor work and `node_modules/next/dist/docs/` for Next.js 16 API/routing changes.
+2. **Design & Implement:**
+   - Reuse Rentora tokens (`#301078`, `#A7F000`, `#17113B`, `#F5F5F8`, `#0E0A21`), `font-heading` (`Outfit`) + `font-sans` (`Inter`), `PublicShell` / `DashboardShell`, and `.rentora-container`.
+   - Use `formatBDT()` and `toStripeBdtAmount()` from `src/lib/currency.ts` for all prices and amounts—never `$` / USD.
+   - Respect `useReducedMotion()` on Framer Motion animations.
+   - Follow React 19 Compiler rules: avoid synchronous `setState` inside `useEffect`, avoid impure calls like `Math.random()` during render, and spread React Hook Form `register(...)` props directly.
+   - Await session hydration before evaluating auth or role guards so hard reloads never falsely redirect to `/login`.
+3. **Verify *(on request / occasional checkpoints)*:**
+   - On Windows PowerShell, use `npx.cmd` and `npm.cmd` (avoid `.ps1` execution-policy errors).
+   - Run `npx.cmd tsc --noEmit`, ESLint on modified files, and `npm.cmd run build` when requested.
+4. **Wrap Up *(every task)*:**
+   - Keep responses concise with clickable `file:///` links.
+   - Always include a clear, descriptive **Git commit message** matching the repository style.
+   - Update `AGENTS.md` only when requested or when architecture/workflow changes significantly.

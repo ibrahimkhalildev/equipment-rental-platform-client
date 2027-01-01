@@ -84,6 +84,61 @@ interface SavedSearchItem {
   query: string;
 }
 
+const EMPTY_SAVED_SEARCHES: SavedSearchItem[] = [];
+const savedSearchListeners = new Set<() => void>();
+let cachedSavedSearchesRaw: string | null = "__uninitialized__";
+let cachedSavedSearchesValue: SavedSearchItem[] = EMPTY_SAVED_SEARCHES;
+
+function emitSavedSearchChange() {
+  savedSearchListeners.forEach((listener) => listener());
+}
+
+function subscribeSavedSearches(callback: () => void) {
+  savedSearchListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SAVED_SEARCHES_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    savedSearchListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getSavedSearchesSnapshot(): SavedSearchItem[] {
+  try {
+    const raw = window.localStorage.getItem(SAVED_SEARCHES_KEY);
+    if (raw === cachedSavedSearchesRaw) return cachedSavedSearchesValue;
+    cachedSavedSearchesRaw = raw;
+    if (!raw) {
+      cachedSavedSearchesValue = EMPTY_SAVED_SEARCHES;
+      return cachedSavedSearchesValue;
+    }
+    const parsed = JSON.parse(raw) as SavedSearchItem[];
+    cachedSavedSearchesValue = Array.isArray(parsed)
+      ? parsed.filter(
+          (item): item is SavedSearchItem =>
+            Boolean(item && typeof item.id === "string" && typeof item.label === "string")
+        )
+      : EMPTY_SAVED_SEARCHES;
+    return cachedSavedSearchesValue;
+  } catch {
+    return EMPTY_SAVED_SEARCHES;
+  }
+}
+
+function persistSavedSearches(next: SavedSearchItem[]) {
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(SAVED_SEARCHES_KEY, serialized);
+    cachedSavedSearchesRaw = serialized;
+    cachedSavedSearchesValue = next;
+  } catch {
+    cachedSavedSearchesValue = next;
+  }
+  emitSavedSearchChange();
+}
+
 function RentoraCheckbox({
   checked,
   label,
@@ -203,8 +258,10 @@ export function EquipmentCatalogView() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
   const [compareIds, setCompareIds] = React.useState<string[]>([]);
   const [compareDialogOpen, setCompareDialogOpen] = React.useState(false);
-  const [savedSearches, setSavedSearches] = React.useState<SavedSearchItem[]>(
-    []
+  const savedSearches = React.useSyncExternalStore(
+    subscribeSavedSearches,
+    getSavedSearchesSnapshot,
+    () => EMPTY_SAVED_SEARCHES
   );
 
   // Active top tab reflects single rental type or All
@@ -407,16 +464,51 @@ export function EquipmentCatalogView() {
       label,
       query: window.location.search,
     };
-    setSavedSearches((prev) => {
-      const next = [entry, ...prev].slice(0, 3);
-      try {
-        window.localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
+    const next = [
+      entry,
+      ...savedSearches.filter((item) => item.query !== entry.query),
+    ].slice(0, 4);
+    persistSavedSearches(next);
     toast.success(`Saved search: ${label}`);
+  };
+
+  const handleApplySavedSearch = (saved: SavedSearchItem) => {
+    const params = new URLSearchParams(saved.query);
+    setSearchQuery(params.get("search") ?? "");
+    const cat = params.get("category");
+    setSelectedCategories(cat ? cat.split(",").filter(Boolean) : []);
+    const loc = params.get("location");
+    setSelectedLocations(loc ? loc.split(",").filter(Boolean) : []);
+    const rt = params.get("rentalType");
+    setSelectedRentalTypes(rt ? rt.split(",").filter(Boolean) : []);
+    const av = params.get("availability");
+    setSelectedAvailabilities(av ? av.split(",").filter(Boolean) : []);
+    const cond = params.get("condition");
+    setSelectedConditions(cond ? cond.split(",").filter(Boolean) : []);
+    setMinPriceInput(params.get("minPrice") ?? "");
+    const parsedMax = Number(params.get("maxPrice") ?? MAX_CATALOG_PRICE);
+    setMaxPriceSlider(
+      Number.isFinite(parsedMax) && parsedMax > 0
+        ? Math.min(parsedMax, MAX_CATALOG_PRICE)
+        : MAX_CATALOG_PRICE
+    );
+    const sortParam = params.get("sort");
+    setSortBy(
+      sortParam === "price_asc" ||
+        sortParam === "price_desc" ||
+        sortParam === "rating_desc" ||
+        sortParam === "recent"
+        ? sortParam
+        : "recent"
+    );
+    setCurrentPage(1);
+    setMobileFiltersOpen(false);
+    resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast.info(`Applied saved search: ${saved.label}`);
+  };
+
+  const handleRemoveSavedSearch = (id: string) => {
+    persistSavedSearches(savedSearches.filter((item) => item.id !== id));
   };
 
   const handleToggleCompare = (equipmentId: string) => {
@@ -717,18 +809,18 @@ export function EquipmentCatalogView() {
             {savedSearches.map((sv) => (
               <div
                 key={sv.id}
-                className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-[11px]"
+                className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-[11px] transition-colors hover:bg-muted/60"
               >
-                <span className="truncate font-medium text-foreground">
-                  {sv.label}
-                </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSavedSearches((prev) =>
-                      prev.filter((item) => item.id !== sv.id)
-                    )
-                  }
+                  onClick={() => handleApplySavedSearch(sv)}
+                  className="min-w-0 flex-1 cursor-pointer truncate text-left font-medium text-foreground hover:text-[#301078] dark:hover:text-[#A7F000]"
+                >
+                  {sv.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSavedSearch(sv.id)}
                   aria-label="Remove saved search"
                   className="cursor-pointer text-muted-foreground hover:text-destructive"
                 >
@@ -872,7 +964,7 @@ export function EquipmentCatalogView() {
                 <select
                   aria-label="Filter by price range"
                   value={
-                    maxPriceSlider <= 200
+                    maxPriceSlider <= 10000
                       ? "10000"
                       : maxPriceSlider <= 25000
                       ? "25000"
@@ -1116,12 +1208,79 @@ export function EquipmentCatalogView() {
                     </button>
                   </span>
                 ))}
+                {selectedRentalTypes.map((rt) => (
+                  <span
+                    key={rt}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]"
+                  >
+                    {rt} Hire
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(setSelectedRentalTypes, rt)}
+                      aria-label={`Remove ${rt} hire`}
+                      className="cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {selectedAvailabilities.map((av) => (
+                  <span
+                    key={av}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]"
+                  >
+                    {av === "Available" ? "Available Now" : "Limited Stock"}
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(setSelectedAvailabilities, av)}
+                      aria-label={`Remove ${av}`}
+                      className="cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {selectedConditions.map((cond) => (
+                  <span
+                    key={cond}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]"
+                  >
+                    {cond}
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(setSelectedConditions, cond)}
+                      aria-label={`Remove ${cond}`}
+                      className="cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {minPriceInput.trim() && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
+                    Min {formatBDT(Number(minPriceInput) || 0)}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMinPriceInput("");
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Clear minimum price"
+                      className="cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                )}
                 {maxPriceSlider < MAX_CATALOG_PRICE && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
                     Max {formatBDT(maxPriceSlider)}
                     <button
                       type="button"
-                      onClick={() => setMaxPriceSlider(MAX_CATALOG_PRICE)}
+                      onClick={() => {
+                        setMaxPriceSlider(MAX_CATALOG_PRICE);
+                        setCurrentPage(1);
+                      }}
                       aria-label="Clear max price"
                       className="cursor-pointer"
                     >

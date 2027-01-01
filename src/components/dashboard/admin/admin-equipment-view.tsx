@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, EquipmentStatus, RentalType } from "@/types";
 
@@ -267,6 +268,7 @@ export function AdminEquipmentView() {
                               alt={item.name}
                               fill
                               sizes="44px"
+                              unoptimized={isUnwhitelistedImageSrc(item.image)}
                               className="object-cover"
                             />
                           </div>
@@ -390,6 +392,7 @@ export function AdminEquipmentView() {
                         alt={item.name}
                         fill
                         sizes="56px"
+                        unoptimized={isUnwhitelistedImageSrc(item.image)}
                         className="object-cover"
                       />
                     </div>

@@ -10,6 +10,7 @@ import {
   CalendarRange,
   CheckCircle2,
   CreditCard,
+  LayoutDashboard,
   Loader2,
   MapPin,
   Package,
@@ -20,12 +21,25 @@ import {
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CURRENCY_CODE, formatBDT, toStripeBdtAmount } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
+import {
+  getDashboardPathForRole,
+  useAppStore,
+} from "@/providers/app-store-provider";
 
 export function PaymentSuccessView() {
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
-  const { bookings, payments, isHydrated } = useAppStore();
+  const { user, bookings, payments, isHydrated } = useAppStore();
+
+  const dashboardHref = user
+    ? getDashboardPathForRole(user.role)
+    : "/dashboard/customer";
+  const dashboardLabel =
+    user?.role === "owner"
+      ? "Open Owner Dashboard"
+      : user?.role === "admin"
+      ? "Open Admin Dashboard"
+      : "View My Rentals";
 
   const bookingRef = searchParams.get("booking_ref") ?? "";
 
@@ -282,11 +296,21 @@ export function PaymentSuccessView() {
                 <Link
                   href="/equipment"
                   className={cn(
+                    buttonVariants({ variant: "outline", size: "default" }),
+                    "rounded-xl"
+                  )}
+                >
+                  Browse More Gear
+                </Link>
+                <Link
+                  href={dashboardHref}
+                  className={cn(
                     buttonVariants({ variant: "lime", size: "default" }),
                     "rounded-xl font-bold"
                   )}
                 >
-                  Browse More Gear
+                  <LayoutDashboard className="size-4" />
+                  {dashboardLabel}
                   <ArrowRight className="size-4" />
                 </Link>
               </div>

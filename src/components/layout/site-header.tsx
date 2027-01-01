@@ -91,7 +91,7 @@ export function SiteHeader() {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "relative shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  "relative shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors xl:px-3 xl:text-sm",
                   isActive
                     ? "text-[#301078] font-semibold dark:text-[#A7F000]"
                     : "text-[#17113B]/80 hover:bg-[#301078]/5 hover:text-[#301078] dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
@@ -113,7 +113,7 @@ export function SiteHeader() {
             aria-label="Search equipment catalog"
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon" }),
-              "hidden rounded-lg text-[#17113B] hover:bg-[#301078]/8 hover:text-[#301078] sm:inline-flex dark:text-white/85 dark:hover:bg-white/10"
+              "hidden rounded-lg text-[#17113B] hover:bg-[#301078]/8 hover:text-[#301078] xl:inline-flex dark:text-white/85 dark:hover:bg-white/10"
             )}
           >
             <Search className="size-4.5" />
@@ -214,6 +214,21 @@ export function SiteHeader() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="default"
+                  onClick={handleLogout}
+                  title="Logout"
+                  aria-label="Logout"
+                  className="h-9.5 gap-1.5 rounded-lg border border-border/80 px-2.5 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <LogOut className="size-4" />
+                  <span className="hidden text-xs font-semibold xl:inline">
+                    Logout
+                  </span>
+                </Button>
               </>
             ) : (
               <>
@@ -228,8 +243,7 @@ export function SiteHeader() {
                 <Link
                   href="/register"
                   className={cn(
-                    buttonVariants({ variant: "purple", size: "default" }),
-                    "hidden xl:inline-flex"
+                    buttonVariants({ variant: "purple", size: "default" })
                   )}
                 >
                   Register

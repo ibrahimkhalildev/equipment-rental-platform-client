@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Pencil,
@@ -25,9 +27,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, EquipmentStatus, RentalType } from "@/types";
 
+const PAGE_SIZE = 6;
 type StatusTab = "All" | EquipmentStatus;
 
 const STATUS_TABS: StatusTab[] = ["All", "Approved", "Pending", "Rejected"];
@@ -61,6 +65,7 @@ export function OwnerMyEquipmentView() {
   const { user, equipment, updateEquipment, deleteEquipment } = useAppStore();
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<StatusTab>("All");
+  const [page, setPage] = React.useState(1);
 
   // Edit modal state
   const [editingItem, setEditingItem] = React.useState<Equipment | null>(null);
@@ -95,6 +100,13 @@ export function OwnerMyEquipmentView() {
       );
     });
   }, [myEquipment, search, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const openEditDialog = (item: Equipment) => {
     setEditingItem(item);
@@ -176,7 +188,10 @@ export function OwnerMyEquipmentView() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search listings..."
               className="h-9.5 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-xs text-foreground outline-none focus:border-[#301078] sm:w-64 dark:focus:border-[#A7F000]"
             />
@@ -189,7 +204,10 @@ export function OwnerMyEquipmentView() {
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setStatusFilter(tab)}
+                  onClick={() => {
+                    setStatusFilter(tab);
+                    setPage(1);
+                  }}
                   className={cn(
                     "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
                     active
@@ -204,7 +222,7 @@ export function OwnerMyEquipmentView() {
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {paginated.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="font-heading text-lg font-bold text-foreground">
               No matching equipment found
@@ -229,7 +247,7 @@ export function OwnerMyEquipmentView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/80">
-                  {filtered.map((item) => (
+                  {paginated.map((item) => (
                     <tr
                       key={item.id}
                       className="transition-colors hover:bg-muted/35"
@@ -242,6 +260,7 @@ export function OwnerMyEquipmentView() {
                               alt={item.name}
                               fill
                               sizes="44px"
+                              unoptimized={isUnwhitelistedImageSrc(item.image)}
                               className="object-cover"
                             />
                           </div>
@@ -313,7 +332,7 @@ export function OwnerMyEquipmentView() {
 
             {/* Mobile Cards */}
             <div className="divide-y divide-border md:hidden">
-              {filtered.map((item) => (
+              {paginated.map((item) => (
                 <div key={item.id} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
                     <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -322,6 +341,7 @@ export function OwnerMyEquipmentView() {
                         alt={item.name}
                         fill
                         sizes="56px"
+                        unoptimized={isUnwhitelistedImageSrc(item.image)}
                         className="object-cover"
                       />
                     </div>
@@ -374,6 +394,38 @@ export function OwnerMyEquipmentView() {
                 </div>
               ))}
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Page {safePage} of {totalPages}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="rounded-lg"
+                  >
+                    <ChevronLeft className="size-4" />
+                    Prev
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="rounded-lg"
+                  >
+                    Next
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

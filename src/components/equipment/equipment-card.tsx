@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment } from "@/types";
 
@@ -106,6 +107,7 @@ export function EquipmentCard({
             alt={item.name}
             fill
             sizes="(max-width: 640px) 100vw, 288px"
+            unoptimized={isUnwhitelistedImageSrc(item.image)}
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />
           <div className="absolute top-3 left-3">{availabilityBadge}</div>
@@ -219,6 +221,7 @@ export function EquipmentCard({
           alt={item.name}
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          unoptimized={isUnwhitelistedImageSrc(item.image)}
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17113B]/55 via-transparent to-transparent" />

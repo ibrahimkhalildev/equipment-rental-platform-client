@@ -184,6 +184,9 @@ export function AdminUsersView() {
                 <tbody className="divide-y divide-border/80">
                   {paginated.map((u) => {
                     const isSelf = u.id === currentAdmin?.id;
+                    const hasPhoto = Boolean(
+                      u.photo && /^https?:\/\//i.test(u.photo)
+                    );
                     return (
                       <tr
                         key={u.id}
@@ -191,9 +194,19 @@ export function AdminUsersView() {
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#301078] font-heading text-xs font-extrabold text-[#A7F000]">
-                              {u.name.slice(0, 2).toUpperCase()}
-                            </span>
+                            {hasPhoto ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={u.photo}
+                                alt={u.name}
+                                referrerPolicy="no-referrer"
+                                className="size-10 shrink-0 rounded-full object-cover ring-1 ring-[#301078]/25 dark:ring-[#A7F000]/40"
+                              />
+                            ) : (
+                              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#301078] font-heading text-xs font-extrabold text-[#A7F000]">
+                                {u.name.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
                             <div>
                               <p className="flex items-center gap-1.5 font-heading text-sm font-bold text-foreground">
                                 {u.name}
@@ -261,17 +274,35 @@ export function AdminUsersView() {
             <div className="divide-y divide-border md:hidden">
               {paginated.map((u) => {
                 const isSelf = u.id === currentAdmin?.id;
+                const hasPhoto = Boolean(
+                  u.photo && /^https?:\/\//i.test(u.photo)
+                );
                 return (
                   <div key={u.id} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-heading text-sm font-bold text-foreground">
-                          {u.name} {isSelf && "(You)"}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{u.email}</p>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                          Joined {u.createdAt}
-                        </p>
+                      <div className="flex items-center gap-2.5">
+                        {hasPhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={u.photo}
+                            alt={u.name}
+                            referrerPolicy="no-referrer"
+                            className="size-9 shrink-0 rounded-full object-cover ring-1 ring-[#301078]/25 dark:ring-[#A7F000]/40"
+                          />
+                        ) : (
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#301078] font-heading text-xs font-extrabold text-[#A7F000]">
+                            {u.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <div>
+                          <p className="font-heading text-sm font-bold text-foreground">
+                            {u.name} {isSelf && "(You)"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{u.email}</p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            Joined {u.createdAt}
+                          </p>
+                        </div>
                       </div>
                       {roleBadge(u.role)}
                     </div>

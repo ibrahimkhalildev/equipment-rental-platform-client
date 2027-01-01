@@ -35,6 +35,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EquipmentCard } from "@/components/equipment/equipment-card";
 import { BookingModal } from "@/components/equipment/booking-modal";
 import { formatBDT } from "@/lib/currency";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { RentalType } from "@/types";
 
@@ -186,7 +187,9 @@ export function EquipmentDetailView({
   const activeImageSrc = images[safeImageIdx] ?? item.image;
 
   const favorited = isFavorite(item.id);
-  const canBook = item.availableQuantity > 0 && item.availability !== "Unavailable";
+  const isApproved = item.status === "Approved";
+  const canBook =
+    isApproved && item.availableQuantity > 0 && item.availability !== "Unavailable";
   const stockRatio =
     item.totalQuantity > 0
       ? Math.min(100, Math.round((item.availableQuantity / item.totalQuantity) * 100))
@@ -353,6 +356,34 @@ export function EquipmentDetailView({
 
       {/* Main 12-Column Detail Layout */}
       <div className="rentora-container mt-8">
+        {!isApproved && (
+          <div
+            role="status"
+            className={cn(
+              "mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-sm",
+              item.status === "Pending"
+                ? "border-amber-400/50 bg-amber-400/12 text-amber-950 dark:text-amber-200"
+                : "border-destructive/40 bg-destructive/10 text-destructive"
+            )}
+          >
+            <div className="flex items-center gap-2.5">
+              {item.status === "Pending" ? (
+                <Clock className="size-4.5 shrink-0" />
+              ) : (
+                <XCircle className="size-4.5 shrink-0" />
+              )}
+              <p className="font-medium">
+                {item.status === "Pending"
+                  ? "This listing is currently Pending Admin Approval. Customers cannot book it until an administrator approves it."
+                  : "This listing has been Rejected by moderation and is hidden from public catalog bookings."}
+              </p>
+            </div>
+            <span className="rounded-full bg-background/80 px-2.5 py-0.5 text-xs font-bold uppercase">
+              Status: {item.status}
+            </span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* LEFT COLUMN (7 cols): Gallery, Description, Specs, Terms, Owner */}
           <div className="space-y-6 lg:col-span-7">
@@ -374,6 +405,7 @@ export function EquipmentDetailView({
                       fill
                       priority
                       sizes="(max-width: 1024px) 100vw, 60vw"
+                      unoptimized={isUnwhitelistedImageSrc(activeImageSrc)}
                       className="object-cover"
                     />
                   </motion.div>
@@ -423,6 +455,7 @@ export function EquipmentDetailView({
                           alt={`${item.name} view ${idx + 1}`}
                           fill
                           sizes="96px"
+                          unoptimized={isUnwhitelistedImageSrc(imgSrc)}
                           className="object-cover"
                         />
                       </button>
@@ -740,7 +773,13 @@ export function EquipmentDetailView({
                     className="h-12 w-full rounded-xl text-sm font-bold shadow-md"
                   >
                     <CreditCard className="size-4.5" />
-                    {canBook ? "Book Now" : "Currently Unavailable"}
+                    {canBook
+                      ? "Book Now"
+                      : item.status === "Pending"
+                      ? "Awaiting Admin Approval"
+                      : item.status === "Rejected"
+                      ? "Listing Rejected"
+                      : "Currently Unavailable"}
                   </Button>
 
                   <Button
@@ -765,8 +804,11 @@ export function EquipmentDetailView({
                   <p className="flex items-center gap-2">
                     <ShieldCheck className="size-4 shrink-0 text-[#301078] dark:text-[#A7F000]" />
                     <span>
-                      Admin-approved listing &bull; Total computed before Stripe
-                      Checkout
+                      {item.status === "Approved"
+                        ? "Admin-approved listing • Total computed before Stripe Checkout"
+                        : item.status === "Pending"
+                        ? "Pending admin approval • Booking unlocks once verified"
+                        : "Listing rejected • Owner updates needed before re-review"}
                     </span>
                   </p>
                   <p className="flex items-center gap-2">

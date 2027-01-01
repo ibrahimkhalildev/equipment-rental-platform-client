@@ -73,7 +73,22 @@ const addEquipmentSchema = z.object({
   image: z
     .string()
     .trim()
-    .min(1, "Upload an image via imgbb or provide a valid image URL."),
+    .min(1, "Upload an image via imgbb or provide a valid image URL.")
+    .refine(
+      (val) => {
+        if (val.startsWith("/")) return true;
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "https:" || parsed.protocol === "http:";
+        } catch {
+          return false;
+        }
+      },
+      {
+        message:
+          "Enter a valid http(s):// image URL, a local /images/... path, or upload via imgbb.",
+      }
+    ),
   rentalTermsText: z
     .string()
     .trim()
@@ -89,6 +104,9 @@ export function OwnerAddEquipmentView() {
   const [imageMode, setImageMode] = React.useState<"upload" | "url">("upload");
   const [uploading, setUploading] = React.useState(false);
   const [uploadedName, setUploadedName] = React.useState<string | null>(null);
+  const [failedPreviewUrl, setFailedPreviewUrl] = React.useState<string | null>(
+    null
+  );
 
   const {
     register,
@@ -158,6 +176,7 @@ export function OwnerAddEquipmentView() {
       setValue("image", data.url, { shouldValidate: true, shouldDirty: true });
       clearErrors("image");
       setUploadedName(file.name);
+      setFailedPreviewUrl(null);
       toast.success("Equipment image uploaded via imgbb.");
     } catch {
       toast.error("Network error uploading photo. You can also paste an image URL.");
@@ -528,7 +547,10 @@ export function OwnerAddEquipmentView() {
                 type="url"
                 placeholder="https://i.ibb.co/your-equipment.jpg or /images/equipment/excavator-20t.jpg"
                 {...register("image", {
-                  onChange: () => setUploadedName(null),
+                  onChange: () => {
+                    setUploadedName(null);
+                    setFailedPreviewUrl(null);
+                  },
                 })}
                 className={cn(inputClass, errors.image && "border-destructive")}
               />
@@ -625,18 +647,24 @@ export function OwnerAddEquipmentView() {
             </div>
             <div className="p-4">
               <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-muted">
-                {watchedImage ? (
+                {watchedImage &&
+                failedPreviewUrl !== watchedImage.trim() &&
+                (watchedImage.trim().startsWith("/") ||
+                  /^https?:\/\//i.test(watchedImage.trim())) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={watchedImage}
+                    src={watchedImage.trim()}
                     alt={watchedName || "Equipment preview"}
+                    onError={() => setFailedPreviewUrl(watchedImage.trim())}
                     className="size-full object-cover"
                   />
                 ) : (
                   <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
                     <ImagePlus className="size-7" />
                     <span className="text-xs font-medium">
-                      Upload photo to preview
+                      {failedPreviewUrl === watchedImage.trim() && watchedImage
+                        ? "Image URL could not be loaded"
+                        : "Upload photo to preview"}
                     </span>
                   </div>
                 )}

@@ -157,7 +157,7 @@ export function SiteFooter() {
 
         {/* Bottom Copyright Row */}
         <div className="mt-6 flex flex-col items-center justify-between gap-2 text-xs text-white/55 sm:flex-row">
-          <p>&copy; 2026 Rentora Equipment Rental Platform. All rights reserved.</p>
+          <p>&copy; 2027 Rentora Equipment Rental Platform. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link href="/equipment" className="hover:text-white">
               Browse Fleet

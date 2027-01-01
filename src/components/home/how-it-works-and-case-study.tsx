@@ -112,7 +112,7 @@ export function HowItWorksAndCaseStudy() {
         <div className="relative overflow-hidden rounded-3xl bg-[#17113B] text-white shadow-xl">
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left Worksite Editorial Photo */}
-            <div className="relative min-h-[260px] lg:col-span-5 lg:min-h-[340px]">
+            <div className="relative z-0 min-h-[260px] lg:col-span-5 lg:-mr-24 lg:min-h-[340px]">
               <Image
                 src="/images/hero/case-study-contractor.jpg"
                 alt="Site supervisor coordinating active Rentora fleet deployment"
