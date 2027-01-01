@@ -20,7 +20,10 @@ import {
 import { toast } from "sonner";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { Button } from "@/components/ui/button";
-import { useAppStore } from "@/providers/app-store-provider";
+import {
+  getDashboardPathForRole,
+  useAppStore,
+} from "@/providers/app-store-provider";
 
 const loginSchema = z.object({
   email: z
@@ -110,7 +113,7 @@ export function LoginForm() {
       return;
     }
     toast.success(`Welcome back, ${result.user.name}!`);
-    router.push(safeRedirect ?? "/");
+    router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
   };
 
   const handleGoogleLogin = async () => {
@@ -124,7 +127,7 @@ export function LoginForm() {
       }
       if (!result.redirected && result.user) {
         toast.success(`Signed in with Google as ${result.user.name}`);
-        router.push(safeRedirect ?? "/");
+        router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
         setGoogleLoading(false);
       }
     } catch {
