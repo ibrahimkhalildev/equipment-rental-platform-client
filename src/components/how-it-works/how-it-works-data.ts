@@ -109,7 +109,7 @@ export const DISPATCH_STAGES: Record<JourneyRole, DispatchStagePreview[]> = {
       summary:
         "Narrow results by category, Daily/Weekly/Monthly rate, location hub, and real-time stock count.",
       metaLeft: "Dhaka • Construction Equipment",
-      metaRight: "$420 / day",
+      metaRight: "৳15,000 / day",
       checklist: [
         "Only Admin-Approved equipment appears in catalog",
         "Compare specs side by side before choosing",
@@ -143,7 +143,7 @@ export const DISPATCH_STAGES: Record<JourneyRole, DispatchStagePreview[]> = {
       summary:
         "Select start/end dates, required quantity, and delivery address. Stock is checked before Stripe opens.",
       metaLeft: "5 days × 2 units • Verified Stock",
-      metaRight: "$1,650 total",
+      metaRight: "৳65,000 total",
       checklist: [
         "Duration × quantity calculated automatically",
         "Transaction saved straight to Payment History",
@@ -230,7 +230,7 @@ export const DISPATCH_STAGES: Record<JourneyRole, DispatchStagePreview[]> = {
       summary:
         "Review completed rentals, total earnings, and monthly revenue charts inside your Owner Analytics hub.",
       metaLeft: "Owner Analytics • Verified Ledger",
-      metaRight: "$14,820 Earned",
+      metaRight: "৳432,000 Earned",
       checklist: [
         "Aggregated charts from bookings and Stripe payments",
         "Scale your fleet with repeat commercial renters",

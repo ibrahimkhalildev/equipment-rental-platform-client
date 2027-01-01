@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { RentalType } from "@/types";
 
@@ -379,20 +380,20 @@ export function BookingCostSimulator() {
                 <div className="flex items-center justify-between text-white/75">
                   <span>{rentalType} base rate</span>
                   <span className="font-semibold text-white tabular-nums">
-                    ${unitRate.toLocaleString()} / {planMeta.unitSingular}
+                    {formatBDT(unitRate)} / {planMeta.unitSingular}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-white/75">
                   <span>Formula</span>
                   <span className="font-semibold text-white tabular-nums">
-                    ${unitRate.toLocaleString()} &times; {clampedDuration} &times; {quantity}
+                    {formatBDT(unitRate)} &times; {clampedDuration} &times; {quantity}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-white/12 pt-3">
                   <div>
                     <p className="font-semibold text-white">Estimated Checkout Total</p>
                     <p className="text-[11px] text-white/60">
-                      Settled securely via Stripe Checkout
+                      Settled securely via Stripe Checkout (BDT)
                     </p>
                   </div>
                   <motion.p
@@ -402,7 +403,7 @@ export function BookingCostSimulator() {
                     transition={{ duration: 0.22 }}
                     className="font-heading text-2xl font-extrabold text-[#A7F000] tabular-nums sm:text-3xl"
                   >
-                    ${totalCost.toLocaleString()}
+                    {formatBDT(totalCost)}
                   </motion.p>
                 </div>
               </div>

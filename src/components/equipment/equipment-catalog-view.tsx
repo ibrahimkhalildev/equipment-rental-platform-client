@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  Banknote,
   Bell,
   Bookmark,
   CalendarRange,
@@ -14,7 +15,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  DollarSign,
   Layers,
   LayoutGrid,
   List,
@@ -47,13 +47,14 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { EQUIPMENT_CATEGORIES } from "@/data/mock-data";
+import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, EquipmentCategory, RentalType } from "@/types";
 
 type SortOption = "recent" | "price_asc" | "price_desc" | "rating_desc";
 
 const ITEMS_PER_PAGE = 6;
-const MAX_CATALOG_PRICE = 5000;
+const MAX_CATALOG_PRICE = 250000;
 const SAVED_SEARCHES_KEY = "rentora_saved_searches_v1";
 
 const RENTAL_TABS: { id: "All" | RentalType; label: string }[] = [
@@ -405,7 +406,7 @@ export function EquipmentCatalogView() {
       labelParts.push(selectedLocations.slice(0, 2).join(", "));
     if (searchQuery.trim()) labelParts.push(`"${searchQuery.trim()}"`);
     if (maxPriceSlider < MAX_CATALOG_PRICE)
-      labelParts.push(`≤ $${maxPriceSlider}`);
+      labelParts.push(`≤ ${formatBDT(maxPriceSlider)}`);
 
     const label =
       labelParts.length > 0 ? labelParts.join(" • ") : "All Verified Fleet";
@@ -543,24 +544,24 @@ export function EquipmentCatalogView() {
         <div className="border-b border-border py-4">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-2 text-xs font-bold text-foreground">
-              <DollarSign className="size-4 text-[#301078] dark:text-[#A7F000]" />
-              <span>Price Range</span>
+              <Banknote className="size-4 text-[#301078] dark:text-[#A7F000]" />
+              <span>Price Range (BDT)</span>
             </span>
             <span className="text-xs font-bold text-[#301078] tabular-nums dark:text-[#A7F000]">
               {maxPriceSlider >= MAX_CATALOG_PRICE
                 ? "Any"
-                : `≤ $${maxPriceSlider.toLocaleString()}`}
+                : `≤ ${formatBDT(maxPriceSlider)}`}
             </span>
           </div>
 
           <div className="mt-3">
             <input
               type="range"
-              min={100}
+              min={1000}
               max={MAX_CATALOG_PRICE}
-              step={50}
+              step={1000}
               value={maxPriceSlider}
-              aria-label="Maximum rental price"
+              aria-label="Maximum rental price in BDT"
               onChange={(e) => {
                 setMaxPriceSlider(Number(e.target.value));
                 setCurrentPage(1);
@@ -568,8 +569,8 @@ export function EquipmentCatalogView() {
               className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-[#301078]/15 accent-[#301078] dark:bg-white/15 dark:accent-[#A7F000]"
             />
             <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-              <span>$100</span>
-              <span>$5,000+</span>
+              <span>৳1,000</span>
+              <span>৳250,000+</span>
             </div>
           </div>
 
@@ -582,13 +583,13 @@ export function EquipmentCatalogView() {
                 setMinPriceInput(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Min $"
-              aria-label="Minimum rental price"
+              placeholder="Min ৳"
+              aria-label="Minimum rental price in BDT"
               className="h-8.5 w-full rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
             />
             <input
               type="number"
-              min={100}
+              min={1000}
               max={MAX_CATALOG_PRICE}
               value={maxPriceSlider < MAX_CATALOG_PRICE ? maxPriceSlider : ""}
               onChange={(e) => {
@@ -600,8 +601,8 @@ export function EquipmentCatalogView() {
                 );
                 setCurrentPage(1);
               }}
-              placeholder="Max $"
-              aria-label="Maximum price input"
+              placeholder="Max ৳"
+              aria-label="Maximum price input in BDT"
               className="h-8.5 w-full rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
             />
           </div>
@@ -877,11 +878,11 @@ export function EquipmentCatalogView() {
                   aria-label="Filter by price range"
                   value={
                     maxPriceSlider <= 200
-                      ? "200"
-                      : maxPriceSlider <= 500
-                      ? "500"
-                      : maxPriceSlider <= 1500
-                      ? "1500"
+                      ? "10000"
+                      : maxPriceSlider <= 25000
+                      ? "25000"
+                      : maxPriceSlider <= 75000
+                      ? "75000"
                       : "any"
                   }
                   onChange={(e) => {
@@ -895,9 +896,9 @@ export function EquipmentCatalogView() {
                   className="h-11 w-full cursor-pointer rounded-xl border border-border bg-[#F5F5F8] px-3 text-sm font-medium text-foreground outline-none focus:border-[#301078] dark:bg-[#110C2B] dark:focus:border-[#A7F000]"
                 >
                   <option value="any">Price Range</option>
-                  <option value="200">Up to $200</option>
-                  <option value="500">Up to $500</option>
-                  <option value="1500">Up to $1,500</option>
+                  <option value="10000">Up to ৳10,000</option>
+                  <option value="25000">Up to ৳25,000</option>
+                  <option value="75000">Up to ৳75,000</option>
                 </select>
               </div>
 
@@ -1122,7 +1123,7 @@ export function EquipmentCatalogView() {
                 ))}
                 {maxPriceSlider < MAX_CATALOG_PRICE && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-1 text-xs font-semibold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-                    Max ${maxPriceSlider.toLocaleString()}
+                    Max {formatBDT(maxPriceSlider)}
                     <button
                       type="button"
                       onClick={() => setMaxPriceSlider(MAX_CATALOG_PRICE)}
@@ -1346,19 +1347,19 @@ export function EquipmentCatalogView() {
                     <div className="flex justify-between">
                       <dt className="text-muted-foreground">Base Rate</dt>
                       <dd className="font-bold text-[#301078] dark:text-[#A7F000]">
-                        ${item.rentalPrice.toLocaleString()} / {item.rentalType}
+                        {formatBDT(item.rentalPrice)} / {item.rentalType}
                       </dd>
                     </div>
                     <div className="flex justify-between">
                       <dt className="text-muted-foreground">Weekly Plan</dt>
                       <dd className="font-semibold">
-                        ${item.weeklyPrice.toLocaleString()}
+                        {formatBDT(item.weeklyPrice)}
                       </dd>
                     </div>
                     <div className="flex justify-between">
                       <dt className="text-muted-foreground">Monthly Plan</dt>
                       <dd className="font-semibold">
-                        ${item.monthlyPrice.toLocaleString()}
+                        {formatBDT(item.monthlyPrice)}
                       </dd>
                     </div>
                     <div className="flex justify-between">

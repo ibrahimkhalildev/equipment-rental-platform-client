@@ -117,6 +117,7 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - **Brand Palette:** Royal Purple `#301078` (`#230B5A` deep, `#4A1FA8` light), Signal Lime `#A7F000` (`#94D600` hover), Midnight Navy `#17113B`, Light Surface `#F5F5F8`, Dark Surface `#0E0A21`.
 - **Typography:** `Outfit` (`font-heading`) for headings and display numbers (`tabular-nums`), `Inter` (`font-sans`) for body copy and controls.
 - **Brand Attribution:** Primary marketplace brand is **Rentora** (`Rent Smart. Own Less.`), engineered and maintained by **UpperCodes IT Solution** (`Beyond Limits`, `uppercodes.com`).
+- **Currency Standard:** Use **BDT (`৳`)** everywhere across UI, database records (`currency: "BDT"`), and Stripe Checkout (`currency: "bdt"`, smallest unit in poisha via `toStripeBdtAmount(amount) = Math.round(amount * 100)`, display via `formatBDT(amount)` in `src/lib/currency.ts`, e.g., `৳1,500` → `150000`). Never use USD (`$`).
 - **Layout & Motion Conventions:**
   - Wrap public pages in `PublicShell` (`TopHeader`, sticky `SiteHeader`, `SiteFooter`) and container width `.rentora-container`.
   - Use Framer Motion (`framer-motion`) thoughtfully and always respect `useReducedMotion()`.
@@ -127,6 +128,8 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 ### Implemented Routes
 - `/` — Full Rentora landing page (animated Hero slider, Stats strip, Categories, Featured Equipment, Live Booking Schedule & Plans, Why Choose Us & Haulage Planner, How It Works & Field Impact, Customer Reviews & Fleet Request).
 - `/equipment` — All Equipment catalog with search, multi-facet filtering, sorting, pagination, grid/list toggle, favorites, and side-by-side comparison.
+- `/equipment/[id]` — Private reload-safe equipment detail page with image gallery, technical specs, owner profile, rental terms, MongoDB-synced Favorites (`/api/favorites`), and Zod-validated Booking Modal with duration × quantity math, stock checks, and real Stripe Checkout (`/api/stripe/checkout`).
+- `/payment/success` — Stripe payment confirmation page verifying checkout sessions via `/api/stripe/verify`, updating `bookings` status (`Paid` / `Confirmed`), and idempotently logging transactions into MongoDB `payments`.
 - `/how-it-works` — Animated workflow guide with Renter/Owner Hero Dispatch Simulator, scroll-scrubbed 4-step timeline with interactive previews, live Booking Cost & Stock Simulator, 3-role Trust Architecture, categorized FAQ accordion, and 4-image CTA fleet slider.
 - `/about` — Animated About Us page with scroll-parallax 3-photo hero mosaic, count-up impact counters, interactive Old Way vs Rentora comparison, Operating Standards, clickable 5-hub Regional Dispatch Network map, stewardship cards, UpperCodes studio showcase, and 4-image CTA fleet slider.
 - `/contact` — Dispatch & Support page with compact hotline hero band, topic-aware React Hook Form + Zod inquiry form (with account autofill & ticket confirmation), copy-to-clipboard direct channels, UpperCodes technical desk, interactive 3-location Office & Yard directory, self-service shortcuts, and animated support FAQ.
@@ -134,7 +137,7 @@ Frontend application (`equipment-rental-platform-client`) for the Equipment Rent
 - `/register` — Split-screen registration page with Name, Email, Photo (server-proxied imgbb upload via `/api/upload/imgbb` or direct image URL with live preview), live password policy validation (6+ chars, uppercase & lowercase), real BetterAuth Email/Password + Google OAuth sign-up (`customer` default role), and `/login` link.
 - `/api/auth/[...all]` — BetterAuth Catch-All Route Handler backed by MongoDB (`equipment_rental_db`, plural collections `users`, `sessions`, `accounts`, `verifications`) with Google OAuth, Email/Password (min 6 chars), `role: "customer"` default (`input: false`), dynamic multi-host `baseURL` (`localhost:3000` + `rentora-tools.vercel.app`), and `nextCookies()`.
 - `/api/upload/imgbb` — Server-side imgbb image upload proxy keeping `IMAGE_BB_API_KEY` private.
+- `/api/favorites`, `/api/stripe/checkout`, `/api/stripe/verify` — Server-side MongoDB Favorites persistence and Stripe Checkout session creation & verification routes.
 
 ### Upcoming Routes
-- `/equipment/[id]` — Private equipment detail page, MongoDB favorites sync, Booking modal, and Stripe Checkout flow + Payment Success page.
 - `/dashboard/customer`, `/dashboard/owner`, `/dashboard/admin` — Role-protected dashboards (rentals, favorites, analytics charts, equipment CRUD, moderation, user directory, shared profile).

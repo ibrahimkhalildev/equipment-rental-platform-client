@@ -50,9 +50,9 @@ const WHY_PILLARS = [
 ];
 
 const DELIVERY_ZONES = [
-  { label: "Metro Hub (0 – 25 km)", fee: "$120 guide", eta: "2–4 hrs", dot: "bg-[#A7F000]" },
-  { label: "Industrial Belt (25 – 50 km)", fee: "$240 guide", eta: "Same day", dot: "bg-[#6D28D9]" },
-  { label: "Inter-District Route (50 – 100 km)", fee: "$360 guide", eta: "Next morning", dot: "bg-[#301078]" },
+  { label: "Metro Hub (0 – 25 km)", fee: "৳3,500 guide", eta: "2–4 hrs", dot: "bg-[#A7F000]" },
+  { label: "Industrial Belt (25 – 50 km)", fee: "৳6,500 guide", eta: "Same day", dot: "bg-[#6D28D9]" },
+  { label: "Inter-District Route (50 – 100 km)", fee: "৳11,000 guide", eta: "Next morning", dot: "bg-[#301078]" },
 ];
 
 export function WhyChooseAndPortalSection() {

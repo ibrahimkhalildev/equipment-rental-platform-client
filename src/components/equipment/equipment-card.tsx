@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment } from "@/types";
 
@@ -163,13 +164,13 @@ export function EquipmentCard({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4">
             <div className="flex items-baseline gap-3">
               <p className="font-heading text-2xl font-extrabold text-[#17113B] tabular-nums dark:text-white">
-                ${item.rentalPrice.toLocaleString()}
+                {formatBDT(item.rentalPrice)}
                 <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">
                   / {unitLabel}
                 </span>
               </p>
               <span className="text-xs text-muted-foreground tabular-nums">
-                Weekly: ${item.weeklyPrice.toLocaleString()}
+                Weekly: {formatBDT(item.weeklyPrice)}
               </span>
             </div>
 
@@ -292,7 +293,7 @@ export function EquipmentCard({
             <span className="truncate">{item.location}</span>
           </span>
           <p className="shrink-0 font-heading text-lg font-extrabold text-[#17113B] tabular-nums dark:text-white">
-            ${item.rentalPrice.toLocaleString()}
+            {formatBDT(item.rentalPrice)}
             <span className="ml-0.5 font-sans text-xs font-medium text-muted-foreground">
               /{unitLabel}
             </span>

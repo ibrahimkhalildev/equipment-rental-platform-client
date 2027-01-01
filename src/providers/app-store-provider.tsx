@@ -160,6 +160,7 @@ interface AppStoreContextValue {
   toggleFavorite: (equipmentId: string) => boolean;
   isFavorite: (equipmentId: string) => boolean;
   createBooking: (input: NewBookingInput) => Booking | null;
+  recordVerifiedPayment: (booking: Booking, payment: PaymentRecord) => void;
   addEquipment: (input: NewEquipmentInput) => Equipment | null;
   updateEquipment: (id: string, patch: Partial<Equipment>) => void;
   deleteEquipment: (id: string) => void;
@@ -457,12 +458,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [user, authUser, persistUser, refetchAuthSession]
   );
 
-  const toggleFavorite = React.useCallback((equipmentId: string) => {
-    const current = getFavoritesSnapshot();
-    const exists = current.includes(equipmentId);
-    const next = exists
-      ? current.filter((id) => id !== equipmentId)
-      : [...current, equipmentId];
+  const setFavoritesList = React.useCallback((next: string[]) => {
     try {
       const serialized = JSON.stringify(next);
       window.localStorage.setItem(FAVORITES_KEY, serialized);
@@ -472,12 +468,93 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       cachedFavsValue = next;
     }
     emitStoreChange();
-    return !exists;
   }, []);
+
+  React.useEffect(() => {
+    if (!authUser) return;
+    let cancelled = false;
+    void fetch("/api/favorites", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { favoriteIds?: string[]; authenticated?: boolean } | null) => {
+        if (cancelled || !data?.authenticated || !Array.isArray(data.favoriteIds)) {
+          return;
+        }
+        setFavoritesList(data.favoriteIds);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, setFavoritesList]);
+
+  const toggleFavorite = React.useCallback(
+    (equipmentId: string) => {
+      const current = getFavoritesSnapshot();
+      const exists = current.includes(equipmentId);
+      const next = exists
+        ? current.filter((id) => id !== equipmentId)
+        : [...current, equipmentId];
+      setFavoritesList(next);
+
+      if (authUser) {
+        void fetch("/api/favorites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ equipmentId }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { favoriteIds?: string[] } | null) => {
+            if (data && Array.isArray(data.favoriteIds)) {
+              setFavoritesList(data.favoriteIds);
+            }
+          })
+          .catch(() => undefined);
+      }
+
+      return !exists;
+    },
+    [authUser, setFavoritesList]
+  );
 
   const isFavorite = React.useCallback(
     (equipmentId: string) => favoriteIds.includes(equipmentId),
     [favoriteIds]
+  );
+
+  const recordVerifiedPayment = React.useCallback(
+    (booking: Booking, payment: PaymentRecord) => {
+      setBookings((prev) =>
+        prev.some((bk) => bk.id === booking.id || bk.bookingRef === booking.bookingRef)
+          ? prev.map((bk) =>
+              bk.id === booking.id || bk.bookingRef === booking.bookingRef
+                ? booking
+                : bk
+            )
+          : [booking, ...prev]
+      );
+      setPayments((prev) =>
+        prev.some((p) => p.transactionId === payment.transactionId)
+          ? prev
+          : [payment, ...prev]
+      );
+      setEquipment((prev) =>
+        prev.map((eq) => {
+          if (eq.id !== booking.equipmentId) return eq;
+          const nextQty = Math.max(0, eq.availableQuantity - booking.requiredQuantity);
+          return {
+            ...eq,
+            availableQuantity: nextQty,
+            availability:
+              nextQty === 0
+                ? "Unavailable"
+                : nextQty <= 2
+                ? "Limited"
+                : "Available",
+          };
+        })
+      );
+    },
+    []
   );
 
   const createBooking = React.useCallback(
@@ -524,7 +601,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         customerName: user.name,
         ownerId: item.owner.id,
         amount: input.totalAmount,
-        currency: "USD",
+        currency: "BDT",
         status: "Paid",
         paidAt: new Date().toISOString().slice(0, 10),
         method: "Stripe Checkout •••• 4242",
@@ -673,6 +750,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     toggleFavorite,
     isFavorite,
     createBooking,
+    recordVerifiedPayment,
     addEquipment,
     updateEquipment,
     deleteEquipment,

@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
 import type { RentalType } from "@/types";
 
@@ -290,7 +291,7 @@ export function AvailabilityPackagesSection() {
 
                       <div className="text-right tabular-nums">
                         <span className="font-heading text-lg font-extrabold text-[#17113B] dark:text-white">
-                          ${pkg.price.toLocaleString()}
+                          {formatBDT(pkg.price)}
                         </span>
                         <span className="ml-1 text-xs text-muted-foreground">
                           {pkg.unit}

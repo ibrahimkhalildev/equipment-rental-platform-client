@@ -52,22 +52,22 @@ function RenterSearchPreview() {
     {
       label: "Construction",
       matches: [
-        { name: "CAT 320GC Excavator", city: "Dhaka", price: "$420/day", stock: "3 open" },
-        { name: "Genie 26ft Scissor Lift", city: "Gazipur", price: "$165/day", stock: "4 open" },
+        { name: "CAT 320GC Excavator", city: "Dhaka", price: "৳15,000/day", stock: "4 open" },
+        { name: "SkyJack 26ft Scissor Lift", city: "Gazipur", price: "৳6,500/day", stock: "6 open" },
       ],
     },
     {
       label: "Photography",
       matches: [
-        { name: "RED V-Raptor 6K Kit", city: "Dhanmondi", price: "$240/day", stock: "2 open" },
-        { name: "Inspire 3 Cinema Drone", city: "Banani", price: "$310/day", stock: "2 open" },
+        { name: "6K Cinema Rig Kit", city: "Banani", price: "৳9,500/day", stock: "3 open" },
+        { name: "Heavy-Lift 8K Drone", city: "Gulshan", price: "৳11,000/day", stock: "2 open" },
       ],
     },
     {
       label: "Vehicles",
       matches: [
-        { name: "JCB 540 Telehandler", city: "Chattogram", price: "$350/day", stock: "2 open" },
-        { name: "Toyota 3-Ton Forklift", city: "Tejgaon", price: "$190/day", stock: "5 open" },
+        { name: "JCB 540 Telehandler", city: "Chattogram", price: "৳12,500/day", stock: "3 open" },
+        { name: "Toyota 3-Ton Forklift", city: "Narayanganj", price: "৳38,000/wk", stock: "5 open" },
       ],
     },
   ];
@@ -237,13 +237,13 @@ function RenterCheckoutPreview() {
         <div className="flex items-center justify-between text-white/75">
           <span>Unit rate</span>
           <span className="font-semibold text-white tabular-nums">
-            $165 / day
+            ৳6,500 / day
           </span>
         </div>
         <div className="flex items-center justify-between border-t border-white/12 pt-2.5 text-sm">
           <span className="font-semibold text-white/90">Total via Stripe</span>
           <span className="font-heading text-lg font-extrabold text-[#A7F000] tabular-nums">
-            $1,650
+            ৳65,000
           </span>
         </div>
       </div>
@@ -359,7 +359,7 @@ function OwnerListPreview() {
       <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
         <div className="rounded-lg bg-muted/70 px-3 py-2">
           <span className="text-muted-foreground">Pricing Tier</span>
-          <p className="font-bold text-foreground">Daily &bull; $140</p>
+          <p className="font-bold text-foreground">Daily &bull; ৳5,500</p>
         </div>
         <div className="rounded-lg bg-muted/70 px-3 py-2">
           <span className="text-muted-foreground">Stock Ready</span>
@@ -440,7 +440,7 @@ function OwnerBookingPreview() {
         <div className="flex items-center justify-between">
           <span className="font-bold text-foreground">Nadia Rahman</span>
           <span className="font-heading font-extrabold text-[#301078] tabular-nums dark:text-[#A7F000]">
-            $1,260
+            ৳45,000
           </span>
         </div>
         <p className="mt-1 text-muted-foreground">
@@ -477,7 +477,7 @@ function OwnerPayoutPreview() {
             Monthly Owner Earnings
           </p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[#A7F000] tabular-nums">
-            $14,820
+            ৳432,000
           </p>
         </div>
         <span className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/85">
