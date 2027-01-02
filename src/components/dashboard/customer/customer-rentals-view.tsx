@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarCheck2,
   CalendarClock,
@@ -20,8 +21,13 @@ import {
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
-import type { BookingStatus, PaymentStatus } from "@/types";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
+import type {
+  Booking,
+  BookingStatus,
+  PaymentStatus,
+  UserProfile,
+} from "@/types";
 
 const PAGE_SIZE = 5;
 
@@ -63,26 +69,27 @@ function bookingBadgeClass(status: BookingStatus): string {
   }
 }
 
-export function CustomerRentalsView() {
+interface CustomerRentalsViewProps {
+  user: UserProfile;
+  bookings: Booking[];
+  favoritesCount: number;
+  apiError?: string;
+}
+
+export function CustomerRentalsView({
+  user,
+  bookings,
+  favoritesCount,
+  apiError,
+}: CustomerRentalsViewProps) {
   const prefersReduced = useReducedMotion();
-  const { user, bookings, favoriteIds } = useAppStore();
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("All");
   const [page, setPage] = React.useState(1);
 
-  const myBookings = React.useMemo(() => {
-    if (!user) return [];
-    const emailLower = user.email.toLowerCase();
-    return bookings.filter(
-      (bk) =>
-        bk.customerId === user.id ||
-        bk.customerEmail.toLowerCase() === emailLower
-    );
-  }, [bookings, user]);
-
   const filteredBookings = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return myBookings.filter((bk) => {
+    return bookings.filter((bk) => {
       if (statusFilter !== "All" && bk.bookingStatus !== statusFilter) {
         return false;
       }
@@ -93,7 +100,7 @@ export function CustomerRentalsView() {
         bk.deliveryAddress.toLowerCase().includes(q)
       );
     });
-  }, [myBookings, search, statusFilter]);
+  }, [bookings, search, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -102,17 +109,17 @@ export function CustomerRentalsView() {
     safePage * PAGE_SIZE
   );
 
-  const activeCount = myBookings.filter(
+  const activeCount = bookings.filter(
     (bk) => bk.bookingStatus === "Active" || bk.bookingStatus === "Confirmed"
   ).length;
-  const totalSpent = myBookings
+  const totalSpent = bookings
     .filter((bk) => bk.paymentStatus === "Paid")
     .reduce((sum, bk) => sum + bk.totalAmount, 0);
 
   const stats = [
     {
       label: "Total Rentals",
-      value: String(myBookings.length),
+      value: String(bookings.length),
       sub: "All-time bookings",
       icon: Package,
     },
@@ -124,7 +131,7 @@ export function CustomerRentalsView() {
     },
     {
       label: "Saved Favorites",
-      value: String(favoriteIds.length),
+      value: String(favoritesCount),
       sub: "Shortlisted gear",
       icon: Heart,
       href: "/dashboard/customer/favorites",
@@ -139,14 +146,13 @@ export function CustomerRentalsView() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Welcome Banner */}
       <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#301078] via-[#260C62] to-[#17113B] p-6 text-white shadow-md sm:flex-row sm:items-center sm:p-7">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold tracking-wider text-[#A7F000] uppercase">
             Customer Dashboard
           </span>
           <h1 className="mt-2.5 font-heading text-2xl font-extrabold tracking-tight sm:text-3xl">
-            Welcome back, {user?.name.split(" ")[0] ?? "Renter"}
+            Welcome back, {user.name.split(" ")[0]}
           </h1>
           <p className="mt-1 max-w-xl text-xs text-white/80 sm:text-sm">
             Track your active equipment rentals, review booking schedules, open
@@ -173,12 +179,18 @@ export function CustomerRentalsView() {
             )}
           >
             <Heart className="size-4" />
-            Favorites ({favoriteIds.length})
+            Favorites ({favoritesCount})
           </Link>
         </div>
       </div>
 
-      {/* 4 KPI Summary Cards */}
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((card, idx) => {
           const Icon = card.icon;
@@ -216,17 +228,15 @@ export function CustomerRentalsView() {
         })}
       </div>
 
-      {/* My Rentals Table Section */}
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Table Toolbar */}
         <div className="flex flex-col justify-between gap-4 border-b border-border p-5 sm:p-6 lg:flex-row lg:items-center">
           <div>
             <h2 className="font-heading text-xl font-extrabold text-foreground uppercase">
               My Rentals
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Showing {filteredBookings.length} of {myBookings.length} rental
-              record{myBookings.length === 1 ? "" : "s"}
+              Showing {filteredBookings.length} of {bookings.length} rental
+              record{bookings.length === 1 ? "" : "s"}
             </p>
           </div>
 
@@ -271,24 +281,23 @@ export function CustomerRentalsView() {
           </div>
         </div>
 
-        {/* Empty State OR Table */}
         {paginated.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
               <CalendarClock className="size-7" />
             </span>
             <h3 className="mt-4 font-heading text-lg font-extrabold text-foreground">
-              {myBookings.length === 0
+              {bookings.length === 0
                 ? "No Equipment Rentals Yet"
                 : "No Matching Rentals"}
             </h3>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {myBookings.length === 0
+              {bookings.length === 0
                 ? "Browse Rentora's verified catalog to book your first machine with transparent BDT pricing."
                 : "Try clearing your search text or selecting 'All' booking statuses."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-              {myBookings.length > 0 ? (
+              {bookings.length > 0 ? (
                 <Button
                   type="button"
                   variant="outline-purple"
@@ -317,7 +326,6 @@ export function CustomerRentalsView() {
           </div>
         ) : (
           <>
-            {/* Desktop Responsive Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -346,6 +354,7 @@ export function CustomerRentalsView() {
                               alt={bk.equipmentName}
                               fill
                               sizes="44px"
+                              unoptimized={isUnwhitelistedImageSrc(bk.equipmentImage)}
                               className="object-cover"
                             />
                           </div>
@@ -397,7 +406,7 @@ export function CustomerRentalsView() {
                       <td className="px-6 py-4 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <Link
-                            href={`/payment/success?booking_ref=${encodeURIComponent(bk.bookingRef)}`}
+                            href={`/payment/success?booking_id=${encodeURIComponent(bk.id)}&booking_ref=${encodeURIComponent(bk.bookingRef)}`}
                             title="View Receipt"
                             className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-[#301078] dark:hover:border-[#A7F000]"
                           >
@@ -419,7 +428,6 @@ export function CustomerRentalsView() {
               </table>
             </div>
 
-            {/* Mobile Card List */}
             <div className="divide-y divide-border md:hidden">
               {paginated.map((bk) => (
                 <div key={bk.id} className="space-y-3 p-4">
@@ -430,6 +438,7 @@ export function CustomerRentalsView() {
                         alt={bk.equipmentName}
                         fill
                         sizes="56px"
+                        unoptimized={isUnwhitelistedImageSrc(bk.equipmentImage)}
                         className="object-cover"
                       />
                     </div>
@@ -485,7 +494,7 @@ export function CustomerRentalsView() {
                       </span>
                     </div>
                     <Link
-                      href={`/payment/success?booking_ref=${encodeURIComponent(bk.bookingRef)}`}
+                      href={`/payment/success?booking_id=${encodeURIComponent(bk.id)}&booking_ref=${encodeURIComponent(bk.bookingRef)}`}
                       className="inline-flex items-center gap-1 text-xs font-bold text-[#301078] dark:text-[#A7F000]"
                     >
                       <Receipt className="size-3.5" />
@@ -496,7 +505,6 @@ export function CustomerRentalsView() {
               ))}
             </div>
 
-            {/* Pagination Footer */}
             {totalPages > 1 && (
               <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
                 <p className="text-xs text-muted-foreground tabular-nums">

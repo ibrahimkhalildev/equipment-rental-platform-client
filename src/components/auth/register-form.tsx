@@ -222,8 +222,12 @@ export function RegisterForm() {
       return;
     }
 
+    if (result.warning) {
+      toast.warning(result.warning);
+    }
     toast.success(`Welcome to Rentora, ${result.user.name}! Your account is ready.`);
     router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+    router.refresh();
   };
 
   const onInvalid = () => {

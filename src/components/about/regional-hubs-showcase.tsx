@@ -14,10 +14,14 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
-import { CATEGORY_CARDS } from "@/data/mock-data";
 import { DISPATCH_HUBS } from "@/components/about/about-data";
+import type { CategoryMeta } from "@/types";
 
-export function RegionalHubsShowcase() {
+export function RegionalHubsShowcase({
+  categories,
+}: {
+  categories: CategoryMeta[];
+}) {
   const prefersReduced = useReducedMotion();
   const [selectedHubId, setSelectedHubId] = React.useState(DISPATCH_HUBS[0].id);
 
@@ -310,7 +314,7 @@ export function RegionalHubsShowcase() {
             Six Specialized Equipment Categories Under One Roof
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {CATEGORY_CARDS.map((cat) => (
+            {categories.map((cat) => (
               <Link
                 key={cat.name}
                 href={`/equipment?category=${encodeURIComponent(cat.name)}`}

@@ -14,7 +14,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
-import type { RentalType } from "@/types";
+import type { Equipment, RentalType } from "@/types";
 
 const CALENDAR_DAYS = [
   { key: "2027-01-03", day: "Sun", label: "Jan 3" },
@@ -26,12 +26,18 @@ const CALENDAR_DAYS = [
   { key: "2027-01-09", day: "Sat", label: "Jan 9" },
 ];
 
-export function AvailabilityPackagesSection() {
+interface AvailabilityPackagesSectionProps {
+  items: Equipment[];
+}
+
+export function AvailabilityPackagesSection({
+  items,
+}: AvailabilityPackagesSectionProps) {
   const router = useRouter();
-  const { equipment, isAuthenticated } = useAppStore();
-  const approvedList = equipment.filter((e) => e.status === "Approved");
+  const { isAuthenticated } = useAppStore();
+  const approvedList = items.filter((e) => e.status === "Approved");
   const [selectedEquipmentId, setSelectedEquipmentId] = React.useState(
-    approvedList[0]?.id ?? "eq-excavator-20t"
+    approvedList[0]?.id ?? ""
   );
   const [selectedDays, setSelectedDays] = React.useState<string[]>([
     "2027-01-03",

@@ -57,7 +57,7 @@ export function EquipmentCard({
     router.push(`/equipment/${item.id}`);
   };
 
-  const handleFavoriteClick = (e: React.MouseEvent) => {
+  const handleFavoriteClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAuthenticated) {
       toast.info("Sign in to save equipment to your favorites.");
@@ -66,8 +66,12 @@ export function EquipmentCard({
       );
       return;
     }
-    const added = toggleFavorite(item.id);
-    if (added) {
+    const result = await toggleFavorite(item.id);
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not update favorites right now.");
+      return;
+    }
+    if (result.added) {
       toast.success(`Saved "${item.name}" to favorites`);
     } else {
       toast.info(`Removed "${item.name}" from favorites`);

@@ -6,8 +6,9 @@ import { ImpactCountersStrip } from "@/components/about/impact-counters-strip";
 import { StoryAndComparison } from "@/components/about/story-and-comparison";
 import { RegionalHubsShowcase } from "@/components/about/regional-hubs-showcase";
 import { TeamAndStudioSection } from "@/components/about/team-and-studio-section";
+import type { CategoryMeta } from "@/types";
 
-export function AboutView() {
+export function AboutView({ categories }: { categories: CategoryMeta[] }) {
   const prefersReduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -29,7 +30,7 @@ export function AboutView() {
       <AboutHeroMosaic />
       <ImpactCountersStrip />
       <StoryAndComparison />
-      <RegionalHubsShowcase />
+      <RegionalHubsShowcase categories={categories} />
       <TeamAndStudioSection />
     </div>
   );

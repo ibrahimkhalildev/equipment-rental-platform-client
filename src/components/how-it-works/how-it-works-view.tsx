@@ -8,8 +8,9 @@ import { BookingCostSimulator } from "@/components/how-it-works/booking-cost-sim
 import { TrustArchitectureSection } from "@/components/how-it-works/trust-architecture-section";
 import { HowItWorksFaq } from "@/components/how-it-works/how-it-works-faq";
 import type { JourneyRole } from "@/components/how-it-works/how-it-works-data";
+import type { Equipment } from "@/types";
 
-export function HowItWorksView() {
+export function HowItWorksView({ equipment }: { equipment: Equipment[] }) {
   const prefersReduced = useReducedMotion();
   const [role, setRole] = React.useState<JourneyRole>("renter");
 
@@ -33,7 +34,7 @@ export function HowItWorksView() {
 
       <HeroDispatchStage role={role} onRoleChange={setRole} />
       <AnimatedWorkflowTimeline role={role} onRoleChange={setRole} />
-      <BookingCostSimulator />
+      <BookingCostSimulator equipment={equipment} />
       <TrustArchitectureSection />
       <HowItWorksFaq />
     </div>

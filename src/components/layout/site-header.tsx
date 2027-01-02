@@ -61,6 +61,7 @@ export function SiteHeader() {
     toast.success("Logged out successfully");
     setMobileOpen(false);
     router.push("/");
+    router.refresh();
   };
 
   const hasCustomAvatar = Boolean(

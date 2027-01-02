@@ -112,8 +112,12 @@ export function LoginForm() {
       toast.error(result.error ?? "Invalid email or password.");
       return;
     }
+    if (result.warning) {
+      toast.warning(result.warning);
+    }
     toast.success(`Welcome back, ${result.user.name}!`);
     router.push(safeRedirect ?? getDashboardPathForRole(result.user.role));
+    router.refresh();
   };
 
   const handleGoogleLogin = async () => {

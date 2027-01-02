@@ -3,13 +3,16 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
+  Loader2,
   Pencil,
   Search,
   Trash2,
@@ -18,6 +21,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import {
+  deleteEquipmentAction,
+  moderateEquipmentAction,
+  updateEquipmentAction,
+} from "@/actions/dashboard-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,7 +37,6 @@ import {
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
 import { isUnwhitelistedImageSrc } from "@/lib/utils";
-import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, EquipmentStatus, RentalType } from "@/types";
 
 const PAGE_SIZE = 7;
@@ -65,15 +72,26 @@ function statusBadge(status: EquipmentStatus) {
   );
 }
 
-export function AdminEquipmentView() {
-  const { equipment, moderateEquipment, updateEquipment, deleteEquipment } =
-    useAppStore();
+interface AdminEquipmentViewProps {
+  initialItems: Equipment[];
+  apiError?: string;
+}
 
+export function AdminEquipmentView({
+  initialItems,
+  apiError,
+}: AdminEquipmentViewProps) {
+  const router = useRouter();
+  const [itemOverrides, setItemOverrides] = React.useState<
+    Record<string, Equipment>
+  >({});
+  const [removedIds, setRemovedIds] = React.useState<string[]>([]);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<
     "All" | EquipmentStatus
   >("All");
   const [page, setPage] = React.useState(1);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
 
   const [editingItem, setEditingItem] = React.useState<Equipment | null>(null);
   const [editName, setEditName] = React.useState("");
@@ -83,9 +101,19 @@ export function AdminEquipmentView() {
   const [editQty, setEditQty] = React.useState(1);
   const [editStatus, setEditStatus] =
     React.useState<EquipmentStatus>("Approved");
+  const [savingEdit, setSavingEdit] = React.useState(false);
 
   const [deletingItem, setDeletingItem] = React.useState<Equipment | null>(
     null
+  );
+  const [deleting, setDeleting] = React.useState(false);
+
+  const equipment = React.useMemo(
+    () =>
+      initialItems
+        .filter((eq) => !removedIds.includes(eq.id))
+        .map((eq) => itemOverrides[eq.id] ?? eq),
+    [initialItems, removedIds, itemOverrides]
   );
 
   const filtered = React.useMemo(() => {
@@ -102,7 +130,6 @@ export function AdminEquipmentView() {
         );
       })
       .sort((a, b) => {
-        // Show Pending items at the top for fastest moderation
         const order = { Pending: 0, Approved: 1, Rejected: 2 };
         return order[a.status] - order[b.status];
       });
@@ -115,6 +142,31 @@ export function AdminEquipmentView() {
     safePage * PAGE_SIZE
   );
 
+  const handleModerate = async (
+    item: Equipment,
+    nextStatus: EquipmentStatus
+  ) => {
+    setBusyId(item.id);
+    const res = await moderateEquipmentAction(item.id, nextStatus);
+    setBusyId(null);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to update moderation status.");
+      return;
+    }
+
+    setItemOverrides((prev) => ({
+      ...prev,
+      [item.id]: { ...(prev[item.id] ?? item), status: nextStatus },
+    }));
+    if (nextStatus === "Approved") {
+      toast.success(`Approved "${item.name}".`);
+    } else {
+      toast.info(`Rejected "${item.name}".`);
+    }
+    router.refresh();
+  };
+
   const openEditDialog = (item: Equipment) => {
     setEditingItem(item);
     setEditName(item.name);
@@ -124,38 +176,86 @@ export function AdminEquipmentView() {
     setEditStatus(item.status);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingItem) return;
+    if (!editingItem || savingEdit) return;
     if (!editName.trim() || editPrice < 100 || editQty < 0) {
       toast.error("Provide a valid name, price (≥ ৳100), and quantity.");
       return;
     }
 
-    updateEquipment(editingItem.id, {
+    const nextWeekly =
+      editRentalType === "Weekly" ? editPrice : Math.round(editPrice * 6);
+    const nextMonthly =
+      editRentalType === "Monthly" ? editPrice : Math.round(editPrice * 20);
+    const nextAvailability: Equipment["availability"] =
+      editQty === 0 ? "Unavailable" : editQty <= 2 ? "Limited" : "Available";
+
+    setSavingEdit(true);
+    const updateRes = await updateEquipmentAction(editingItem.id, {
       name: editName.trim(),
       rentalPrice: editPrice,
       rentalType: editRentalType,
-      weeklyPrice:
-        editRentalType === "Weekly" ? editPrice : Math.round(editPrice * 6),
-      monthlyPrice:
-        editRentalType === "Monthly" ? editPrice : Math.round(editPrice * 20),
+      weeklyPrice: nextWeekly,
+      monthlyPrice: nextMonthly,
       availableQuantity: editQty,
       totalQuantity: Math.max(editingItem.totalQuantity, editQty),
-      availability:
-        editQty === 0 ? "Unavailable" : editQty <= 2 ? "Limited" : "Available",
-      status: editStatus,
+      availability: nextAvailability,
     });
 
+    if (!updateRes.ok) {
+      setSavingEdit(false);
+      toast.error(updateRes.error ?? "Failed to update equipment.");
+      return;
+    }
+
+    if (editStatus !== editingItem.status) {
+      const modRes = await moderateEquipmentAction(editingItem.id, editStatus);
+      if (!modRes.ok) {
+        setSavingEdit(false);
+        toast.error(modRes.error ?? "Updated fields, but status change failed.");
+        return;
+      }
+    }
+
+    setSavingEdit(false);
+    setItemOverrides((prev) => ({
+      ...prev,
+      [editingItem.id]: {
+        ...(prev[editingItem.id] ?? editingItem),
+        name: editName.trim(),
+        rentalPrice: editPrice,
+        rentalType: editRentalType,
+        weeklyPrice: nextWeekly,
+        monthlyPrice: nextMonthly,
+        availableQuantity: editQty,
+        totalQuantity: Math.max(editingItem.totalQuantity, editQty),
+        availability: nextAvailability,
+        status: editStatus,
+      },
+    }));
     toast.success(`Updated "${editName.trim()}" (${editStatus}).`);
     setEditingItem(null);
+    router.refresh();
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingItem) return;
-    deleteEquipment(deletingItem.id);
+  const handleConfirmDelete = async () => {
+    if (!deletingItem || deleting) return;
+    setDeleting(true);
+    const res = await deleteEquipmentAction(deletingItem.id);
+    setDeleting(false);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to delete listing.");
+      return;
+    }
+
+    setRemovedIds((prev) =>
+      prev.includes(deletingItem.id) ? prev : [...prev, deletingItem.id]
+    );
     toast.success(`Deleted "${deletingItem.name}" from Rentora.`);
     setDeletingItem(null);
+    router.refresh();
   };
 
   const pendingCount = equipment.filter((e) => e.status === "Pending").length;
@@ -188,8 +288,14 @@ export function AdminEquipmentView() {
         )}
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Toolbar */}
         <div className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:px-6">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -241,7 +347,6 @@ export function AdminEquipmentView() {
           </div>
         ) : (
           <>
-            {/* Desktop Moderation Table */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -251,7 +356,9 @@ export function AdminEquipmentView() {
                     <th className="px-4 py-3.5">Rate (BDT)</th>
                     <th className="px-4 py-3.5">Qty</th>
                     <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Moderation &amp; Actions</th>
+                    <th className="px-5 py-3.5 text-right">
+                      Moderation &amp; Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/80">
@@ -312,10 +419,8 @@ export function AdminEquipmentView() {
                               type="button"
                               variant="lime"
                               size="sm"
-                              onClick={() => {
-                                moderateEquipment(item.id, "Approved");
-                                toast.success(`Approved "${item.name}".`);
-                              }}
+                              disabled={busyId === item.id}
+                              onClick={() => void handleModerate(item, "Approved")}
                               className="rounded-lg font-bold"
                             >
                               <Check className="size-3.5" />
@@ -328,10 +433,8 @@ export function AdminEquipmentView() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                moderateEquipment(item.id, "Rejected");
-                                toast.info(`Rejected "${item.name}".`);
-                              }}
+                              disabled={busyId === item.id}
+                              onClick={() => void handleModerate(item, "Rejected")}
                               className="rounded-lg border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
                               <X className="size-3.5" />
@@ -381,7 +484,6 @@ export function AdminEquipmentView() {
               </table>
             </div>
 
-            {/* Mobile & Tablet Cards */}
             <div className="divide-y divide-border lg:hidden">
               {paginated.map((item) => (
                 <div key={item.id} className="space-y-3 p-4">
@@ -418,10 +520,8 @@ export function AdminEquipmentView() {
                         type="button"
                         variant="lime"
                         size="sm"
-                        onClick={() => {
-                          moderateEquipment(item.id, "Approved");
-                          toast.success(`Approved "${item.name}".`);
-                        }}
+                        disabled={busyId === item.id}
+                        onClick={() => void handleModerate(item, "Approved")}
                         className="rounded-lg font-bold"
                       >
                         Approve
@@ -432,10 +532,8 @@ export function AdminEquipmentView() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          moderateEquipment(item.id, "Rejected");
-                          toast.info(`Rejected "${item.name}".`);
-                        }}
+                        disabled={busyId === item.id}
+                        onClick={() => void handleModerate(item, "Rejected")}
                         className="rounded-lg text-destructive"
                       >
                         Reject
@@ -594,6 +692,7 @@ export function AdminEquipmentView() {
               <Button
                 type="button"
                 variant="outline"
+                disabled={savingEdit}
                 onClick={() => setEditingItem(null)}
                 className="rounded-xl"
               >
@@ -602,9 +701,17 @@ export function AdminEquipmentView() {
               <Button
                 type="submit"
                 variant="lime"
+                disabled={savingEdit}
                 className="rounded-xl font-bold"
               >
-                Save Update
+                {savingEdit ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Update"
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -631,6 +738,7 @@ export function AdminEquipmentView() {
             <Button
               type="button"
               variant="outline"
+              disabled={deleting}
               onClick={() => setDeletingItem(null)}
               className="rounded-xl"
             >
@@ -639,10 +747,18 @@ export function AdminEquipmentView() {
             <Button
               type="button"
               variant="destructive"
+              disabled={deleting}
               onClick={handleConfirmDelete}
               className="rounded-xl font-bold"
             >
-              Delete Listing
+              {deleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Listing"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

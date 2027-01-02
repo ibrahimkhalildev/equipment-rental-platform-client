@@ -1,10 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   BadgeCheck,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Search,
   Shield,
   Trash2,
@@ -13,6 +16,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import {
+  deleteUserAction,
+  updateUserRoleAction,
+} from "@/actions/dashboard-actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useAppStore } from "@/providers/app-store-provider";
 import type { UserProfile, UserRole } from "@/types";
 
 const PAGE_SIZE = 6;
@@ -53,14 +59,37 @@ function roleBadge(role: UserRole) {
   );
 }
 
-export function AdminUsersView() {
-  const { user: currentAdmin, users, updateUserRole, deleteUser } =
-    useAppStore();
+interface AdminUsersViewProps {
+  currentAdminId: string;
+  initialUsers: UserProfile[];
+  apiError?: string;
+}
+
+export function AdminUsersView({
+  currentAdminId,
+  initialUsers,
+  apiError,
+}: AdminUsersViewProps) {
+  const router = useRouter();
+  const [roleOverrides, setRoleOverrides] = React.useState<
+    Record<string, UserRole>
+  >({});
+  const [removedIds, setRemovedIds] = React.useState<string[]>([]);
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<"All" | UserRole>("All");
   const [page, setPage] = React.useState(1);
+  const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
   const [deletingUser, setDeletingUser] = React.useState<UserProfile | null>(
     null
+  );
+  const [deleting, setDeleting] = React.useState(false);
+
+  const users = React.useMemo(
+    () =>
+      initialUsers
+        .filter((u) => !removedIds.includes(u.id))
+        .map((u) => (roleOverrides[u.id] ? { ...u, role: roleOverrides[u.id] } : u)),
+    [initialUsers, removedIds, roleOverrides]
   );
 
   const filtered = React.useMemo(() => {
@@ -83,25 +112,49 @@ export function AdminUsersView() {
     safePage * PAGE_SIZE
   );
 
-  const handleRoleChange = (target: UserProfile, nextRole: UserRole) => {
-    if (target.id === currentAdmin?.id && nextRole !== "admin") {
+  const handleRoleChange = async (target: UserProfile, nextRole: UserRole) => {
+    if (target.id === currentAdminId && nextRole !== "admin") {
       toast.error("You cannot demote your own active Admin session.");
       return;
     }
-    updateUserRole(target.id, nextRole);
+
+    setBusyUserId(target.id);
+    const res = await updateUserRoleAction(target.id, nextRole);
+    setBusyUserId(null);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to update user role.");
+      return;
+    }
+
+    setRoleOverrides((prev) => ({ ...prev, [target.id]: nextRole }));
     toast.success(`Updated ${target.name}'s role to ${nextRole}.`);
+    router.refresh();
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingUser) return;
-    if (deletingUser.id === currentAdmin?.id) {
+  const handleConfirmDelete = async () => {
+    if (!deletingUser || deleting) return;
+    if (deletingUser.id === currentAdminId) {
       toast.error("Cannot delete the currently signed-in admin account.");
       setDeletingUser(null);
       return;
     }
-    deleteUser(deletingUser.id);
+
+    setDeleting(true);
+    const res = await deleteUserAction(deletingUser.id);
+    setDeleting(false);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to remove user.");
+      return;
+    }
+
+    setRemovedIds((prev) =>
+      prev.includes(deletingUser.id) ? prev : [...prev, deletingUser.id]
+    );
     toast.success(`Removed ${deletingUser.name} from the directory.`);
     setDeletingUser(null);
+    router.refresh();
   };
 
   return (
@@ -116,8 +169,14 @@ export function AdminUsersView() {
         </p>
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Toolbar */}
         <div className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:px-6">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -169,7 +228,6 @@ export function AdminUsersView() {
           </div>
         ) : (
           <>
-            {/* Desktop Directory Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -178,12 +236,14 @@ export function AdminUsersView() {
                     <th className="px-4 py-3.5">Email</th>
                     <th className="px-4 py-3.5">Current Role</th>
                     <th className="px-4 py-3.5">Registered</th>
-                    <th className="px-6 py-3.5 text-right">Manage Role &amp; Access</th>
+                    <th className="px-6 py-3.5 text-right">
+                      Manage Role &amp; Access
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/80">
                   {paginated.map((u) => {
-                    const isSelf = u.id === currentAdmin?.id;
+                    const isSelf = u.id === currentAdminId;
                     const hasPhoto = Boolean(
                       u.photo && /^https?:\/\//i.test(u.photo)
                     );
@@ -236,10 +296,13 @@ export function AdminUsersView() {
                           <div className="inline-flex items-center justify-end gap-2">
                             <select
                               aria-label={`Change role for ${u.name}`}
-                              disabled={isSelf}
+                              disabled={isSelf || busyUserId === u.id}
                               value={u.role}
                               onChange={(e) =>
-                                handleRoleChange(u, e.target.value as UserRole)
+                                void handleRoleChange(
+                                  u,
+                                  e.target.value as UserRole
+                                )
                               }
                               className="h-8.5 cursor-pointer rounded-lg border border-border bg-background px-2.5 text-xs font-bold capitalize text-foreground outline-none focus:border-[#301078] disabled:cursor-not-allowed disabled:opacity-50 dark:focus:border-[#A7F000]"
                             >
@@ -254,7 +317,7 @@ export function AdminUsersView() {
                               type="button"
                               variant="destructive"
                               size="icon-sm"
-                              disabled={isSelf}
+                              disabled={isSelf || busyUserId === u.id}
                               onClick={() => setDeletingUser(u)}
                               aria-label={`Delete ${u.name}`}
                               className="rounded-lg"
@@ -270,10 +333,9 @@ export function AdminUsersView() {
               </table>
             </div>
 
-            {/* Mobile Cards */}
             <div className="divide-y divide-border md:hidden">
               {paginated.map((u) => {
-                const isSelf = u.id === currentAdmin?.id;
+                const isSelf = u.id === currentAdminId;
                 const hasPhoto = Boolean(
                   u.photo && /^https?:\/\//i.test(u.photo)
                 );
@@ -298,7 +360,9 @@ export function AdminUsersView() {
                           <p className="font-heading text-sm font-bold text-foreground">
                             {u.name} {isSelf && "(You)"}
                           </p>
-                          <p className="text-xs text-muted-foreground">{u.email}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {u.email}
+                          </p>
                           <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                             Joined {u.createdAt}
                           </p>
@@ -310,10 +374,10 @@ export function AdminUsersView() {
                     <div className="flex items-center justify-between gap-2">
                       <select
                         aria-label={`Change role for ${u.name}`}
-                        disabled={isSelf}
+                        disabled={isSelf || busyUserId === u.id}
                         value={u.role}
                         onChange={(e) =>
-                          handleRoleChange(u, e.target.value as UserRole)
+                          void handleRoleChange(u, e.target.value as UserRole)
                         }
                         className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-xs font-bold capitalize text-foreground disabled:opacity-50"
                       >
@@ -327,7 +391,7 @@ export function AdminUsersView() {
                         type="button"
                         variant="destructive"
                         size="sm"
-                        disabled={isSelf}
+                        disabled={isSelf || busyUserId === u.id}
                         onClick={() => setDeletingUser(u)}
                         className="rounded-lg"
                       >
@@ -375,7 +439,6 @@ export function AdminUsersView() {
         )}
       </div>
 
-      {/* Delete User Dialog */}
       <Dialog
         open={Boolean(deletingUser)}
         onOpenChange={(open) => !open && setDeletingUser(null)}
@@ -395,6 +458,7 @@ export function AdminUsersView() {
             <Button
               type="button"
               variant="outline"
+              disabled={deleting}
               onClick={() => setDeletingUser(null)}
               className="rounded-xl"
             >
@@ -403,10 +467,18 @@ export function AdminUsersView() {
             <Button
               type="button"
               variant="destructive"
+              disabled={deleting}
               onClick={handleConfirmDelete}
               className="rounded-xl font-bold"
             >
-              Remove User
+              {deleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Removing...
+                </>
+              ) : (
+                "Remove User"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

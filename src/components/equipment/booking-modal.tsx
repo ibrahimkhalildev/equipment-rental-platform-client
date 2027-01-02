@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,6 +20,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import {
+  calculateBookingAction,
+  createCheckoutSessionAction,
+  type CalculateBookingResult,
+} from "@/actions/marketplace-actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,7 +34,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, UserProfile } from "@/types";
 
 function getIsoDateOffset(daysFromToday: number): string {
@@ -51,7 +54,7 @@ function calculateRentalDays(startStr: string, endStr: string): number {
   return diff >= 0 ? diff + 1 : 0;
 }
 
-function calculateDurationCostPerUnit(
+function calculateLocalEstimate(
   item: Equipment,
   days: number
 ): { perUnitCost: number; breakdownLabel: string } {
@@ -141,12 +144,15 @@ export function BookingModal({
   item,
   user,
 }: BookingModalProps) {
-  const router = useRouter();
-  const { createBooking } = useAppStore();
   const [todayIso] = React.useState(() => getIsoDateOffset(0));
   const [defaultStart] = React.useState(() => getIsoDateOffset(1));
   const [defaultEnd] = React.useState(() => getIsoDateOffset(3));
   const [processingCheckout, setProcessingCheckout] = React.useState(false);
+  const [calcState, setCalcState] = React.useState<{
+    loading: boolean;
+    key: string;
+    data: CalculateBookingResult | null;
+  }>({ loading: false, key: "", data: null });
 
   const {
     register,
@@ -171,14 +177,51 @@ export function BookingModal({
   const watchedEnd = useWatch({ control, name: "rentalEndDate" }) ?? "";
   const watchedQty = useWatch({ control, name: "requiredQuantity" }) ?? 1;
 
-  const rentalDays = calculateRentalDays(watchedStart, watchedEnd);
-  const { perUnitCost, breakdownLabel } = calculateDurationCostPerUnit(
-    item,
-    rentalDays
-  );
-  const totalAmount = perUnitCost * watchedQty;
+  const localDays = calculateRentalDays(watchedStart, watchedEnd);
+  const localEstimate = calculateLocalEstimate(item, localDays);
+  const calcKey = `${item.id}|${watchedStart}|${watchedEnd}|${watchedQty}`;
+
+  // Fetch authoritative server-side calculation & stock check from POST /api/bookings/calculate
+  React.useEffect(() => {
+    if (!open || localDays < 1 || watchedQty < 1) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setCalcState((prev) => ({ ...prev, loading: true }));
+      void calculateBookingAction({
+        equipmentId: item.id,
+        rentalStartDate: watchedStart,
+        rentalEndDate: watchedEnd,
+        requiredQuantity: watchedQty,
+      }).then((result) => {
+        if (cancelled) return;
+        setCalcState({
+          loading: false,
+          key: calcKey,
+          data: result.ok ? result : null,
+        });
+      });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, item.id, watchedStart, watchedEnd, watchedQty, localDays, calcKey]);
+
+  const activeServerCalc =
+    calcState.key === calcKey && calcState.data?.ok ? calcState.data : null;
+
+  const rentalDays = activeServerCalc?.rentalDays ?? localDays;
+  const totalAmount =
+    activeServerCalc?.totalAmount ?? localEstimate.perUnitCost * watchedQty;
+  const breakdownLabel =
+    activeServerCalc?.breakdownLabel ?? localEstimate.breakdownLabel;
+  const verifiedAvailableQty =
+    activeServerCalc?.availableQuantity ?? item.availableQuantity;
   const stockSufficient =
-    item.availableQuantity > 0 && watchedQty <= item.availableQuantity;
+    activeServerCalc?.available !== undefined
+      ? activeServerCalc.available
+      : verifiedAvailableQty > 0 && watchedQty <= verifiedAvailableQty;
 
   const updateQuantity = (nextQty: number) => {
     const safe = Math.max(1, nextQty);
@@ -186,9 +229,9 @@ export function BookingModal({
   };
 
   const onSubmit = async (values: BookingFormValues) => {
-    if (values.requiredQuantity > item.availableQuantity) {
+    if (values.requiredQuantity > verifiedAvailableQty) {
       toast.error(
-        `Only ${item.availableQuantity} unit(s) available for ${item.name}.`
+        `Only ${verifiedAvailableQty} unit(s) available for ${item.name}.`
       );
       return;
     }
@@ -202,39 +245,33 @@ export function BookingModal({
       return;
     }
 
-    const { perUnitCost: unitTotal } = calculateDurationCostPerUnit(item, days);
-    const computedTotal = unitTotal * values.requiredQuantity;
-
     setProcessingCheckout(true);
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    try {
+      const checkoutRes = await createCheckoutSessionAction({
+        equipmentId: item.id,
+        rentalStartDate: values.rentalStartDate,
+        rentalEndDate: values.rentalEndDate,
+        requiredQuantity: values.requiredQuantity,
+        contactNumber: values.contactNumber,
+        deliveryAddress: values.deliveryAddress,
+        additionalNotes: values.additionalNotes ?? "",
+      });
 
-    const created = createBooking({
-      equipmentId: item.id,
-      rentalStartDate: values.rentalStartDate,
-      rentalEndDate: values.rentalEndDate,
-      requiredQuantity: values.requiredQuantity,
-      contactNumber: values.contactNumber,
-      deliveryAddress: values.deliveryAddress,
-      additionalNotes: values.additionalNotes ?? "",
-      totalAmount: computedTotal,
-    });
+      if (!checkoutRes.ok || !checkoutRes.url) {
+        toast.error(
+          checkoutRes.error ??
+            "Unable to start Stripe Checkout right now. Please try again."
+        );
+        setProcessingCheckout(false);
+        return;
+      }
 
-    if (!created) {
-      toast.error(
-        "Unable to confirm booking right now. Please verify stock and try again."
-      );
+      toast.info("Redirecting to secure Stripe Checkout...");
+      window.location.assign(checkoutRes.url);
+    } catch {
+      toast.error("Network error starting Stripe Checkout. Please try again.");
       setProcessingCheckout(false);
-      return;
     }
-
-    toast.success(
-      `Payment confirmed! Booking ${created.bookingRef} (${formatBDT(computedTotal)}) is active.`
-    );
-    setProcessingCheckout(false);
-    onOpenChange(false);
-    router.push(
-      `/payment/success?booking_ref=${encodeURIComponent(created.bookingRef)}`
-    );
   };
 
   const inputClass =
@@ -252,8 +289,9 @@ export function BookingModal({
             {item.name}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground sm:text-sm">
-            Confirm rental dates, quantity, and site delivery details. Stock is
-            checked automatically before Stripe Checkout opens.
+            Confirm rental dates, quantity, and site delivery details. Stock and
+            total cost are verified via the Rentora API before Stripe Checkout
+            opens.
           </DialogDescription>
         </DialogHeader>
 
@@ -321,7 +359,7 @@ export function BookingModal({
                   Required Quantity *
                 </span>
                 <span className="text-[11px] text-muted-foreground tabular-nums">
-                  {item.availableQuantity} unit(s) open
+                  {verifiedAvailableQty} unit(s) open
                 </span>
               </div>
               <div className="flex h-10.5 items-center justify-between rounded-xl border border-border bg-background px-2">
@@ -339,7 +377,7 @@ export function BookingModal({
                 </span>
                 <button
                   type="button"
-                  disabled={watchedQty >= Math.max(item.availableQuantity, 1)}
+                  disabled={watchedQty >= Math.max(verifiedAvailableQty, 1)}
                   onClick={() => updateQuantity(watchedQty + 1)}
                   aria-label="Increase required quantity"
                   className="flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:border-[#301078] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:border-[#A7F000]"
@@ -350,7 +388,7 @@ export function BookingModal({
               {!stockSufficient && (
                 <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
                   <AlertTriangle className="size-3.5" />
-                  Exceeds available stock ({item.availableQuantity} left).
+                  Exceeds available stock ({verifiedAvailableQty} left).
                 </p>
               )}
             </div>
@@ -432,8 +470,11 @@ export function BookingModal({
           {/* Live Cost & Stock Summary Box */}
           <div className="rounded-2xl bg-[#17113B] p-4 text-white sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-3 text-xs">
-              <span className="font-heading font-bold tracking-wide text-white/90 uppercase">
+              <span className="flex items-center gap-1.5 font-heading font-bold tracking-wide text-white/90 uppercase">
                 Cost Breakdown
+                {calcState.loading && (
+                  <Loader2 className="size-3 animate-spin text-[#A7F000]" />
+                )}
               </span>
               <span
                 className={cn(
@@ -446,7 +487,7 @@ export function BookingModal({
                 {stockSufficient ? (
                   <>
                     <CheckCircle2 className="size-3" />
-                    Stock Verified
+                    {activeServerCalc ? "API Stock Verified" : "Stock Available"}
                   </>
                 ) : (
                   <>
@@ -510,7 +551,7 @@ export function BookingModal({
               {isSubmitting || processingCheckout ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Confirming Payment...
+                  Redirecting to Stripe...
                 </>
               ) : (
                 <>

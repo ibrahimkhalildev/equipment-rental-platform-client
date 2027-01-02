@@ -3,10 +3,9 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft,
   BadgeCheck,
   CalendarCheck2,
   Check,
@@ -17,7 +16,6 @@ import {
   FileText,
   Heart,
   Layers,
-  Lock,
   Mail,
   MapPin,
   Package,
@@ -37,10 +35,13 @@ import { BookingModal } from "@/components/equipment/booking-modal";
 import { formatBDT } from "@/lib/currency";
 import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
-import type { RentalType } from "@/types";
+import type { Equipment, RentalType, UserProfile } from "@/types";
 
 interface EquipmentDetailViewProps {
-  equipmentId: string;
+  item: Equipment;
+  user: UserProfile;
+  initialFavorited: boolean;
+  relatedItems: Equipment[];
 }
 
 export function EquipmentDetailSkeleton() {
@@ -62,42 +63,25 @@ export function EquipmentDetailSkeleton() {
 }
 
 export function EquipmentDetailView({
-  equipmentId,
+  item,
+  user,
+  initialFavorited,
+  relatedItems,
 }: EquipmentDetailViewProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
-  const {
-    equipment,
-    user,
-    isAuthenticated,
-    isHydrated,
-    isFavorite,
-    toggleFavorite,
-  } = useAppStore();
+  const { isFavorite, isHydrated, toggleFavorite } = useAppStore();
 
   const [activeImageIdx, setActiveImageIdx] = React.useState(0);
-  const [selectedPlan, setSelectedPlan] = React.useState<RentalType>("Daily");
+  const [selectedPlan, setSelectedPlan] = React.useState<RentalType>(
+    item.rentalType || "Daily"
+  );
   const [bookingOpen, setBookingOpen] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
+  const [localFavorited, setLocalFavorited] = React.useState(initialFavorited);
+  const [togglingFav, setTogglingFav] = React.useState(false);
   const cancelledToastHandledRef = React.useRef(false);
 
-  const item = React.useMemo(
-    () => equipment.find((eq) => eq.id === equipmentId),
-    [equipment, equipmentId]
-  );
-
-  // Private route guard: wait for full session hydration before redirecting guests
-  React.useEffect(() => {
-    if (!isHydrated) return;
-    if (!isAuthenticated) {
-      router.replace(
-        `/login?redirect=${encodeURIComponent(`/equipment/${equipmentId}`)}`
-      );
-    }
-  }, [isHydrated, isAuthenticated, router, equipmentId]);
-
-  // Surface friendly toast if user returned after cancelling Stripe Checkout
   const paymentQuery = searchParams.get("payment");
   React.useEffect(() => {
     if (paymentQuery === "cancelled" && !cancelledToastHandledRef.current) {
@@ -109,84 +93,12 @@ export function EquipmentDetailView({
     }
   }, [paymentQuery]);
 
-  if (!isHydrated) {
-    return <EquipmentDetailSkeleton />;
-  }
-
-  if (!isAuthenticated || !user) {
-    return (
-      <section className="py-20">
-        <div className="rentora-container">
-          <div className="mx-auto max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
-            <span className="mx-auto flex size-13 items-center justify-center rounded-2xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-              <Lock className="size-6" />
-            </span>
-            <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-              Sign In Required
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Redirecting you to Rentora login so you can inspect full equipment
-              terms, save favorites, and book securely.
-            </p>
-            <div className="mt-6">
-              <Link
-                href={`/login?redirect=${encodeURIComponent(`/equipment/${equipmentId}`)}`}
-                className={cn(
-                  buttonVariants({ variant: "lime", size: "lg" }),
-                  "w-full rounded-xl font-bold"
-                )}
-              >
-                Continue to Login
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (!item) {
-    return (
-      <section className="py-20">
-        <div className="rentora-container">
-          <div className="mx-auto max-w-lg rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
-            <span className="mx-auto flex size-13 items-center justify-center rounded-2xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-              <Package className="size-6" />
-            </span>
-            <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-              Equipment Listing Not Found
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              We couldn&apos;t find equipment with ID{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">
-                {equipmentId}
-              </code>
-              . It may have been removed or moved.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/equipment"
-                className={cn(
-                  buttonVariants({ variant: "lime", size: "default" }),
-                  "rounded-xl font-bold"
-                )}
-              >
-                <ArrowLeft className="size-4" />
-                Back to All Equipment
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   const images =
     item.gallery && item.gallery.length > 0 ? item.gallery : [item.image];
   const safeImageIdx = activeImageIdx < images.length ? activeImageIdx : 0;
   const activeImageSrc = images[safeImageIdx] ?? item.image;
 
-  const favorited = isFavorite(item.id);
+  const favorited = isHydrated ? isFavorite(item.id) : localFavorited;
   const isApproved = item.status === "Approved";
   const canBook =
     isApproved && item.availableQuantity > 0 && item.availability !== "Unavailable";
@@ -240,18 +152,19 @@ export function EquipmentDetailView({
   const activeTier =
     pricingTiers.find((t) => t.id === selectedPlan) ?? pricingTiers[0];
 
-  const relatedItems = equipment
-    .filter((eq) => eq.status === "Approved" && eq.id !== item.id)
-    .sort((a, b) => {
-      const aMatch = a.category === item.category ? 0 : 1;
-      const bMatch = b.category === item.category ? 0 : 1;
-      return aMatch - bMatch;
-    })
-    .slice(0, 3);
+  const handleToggleFavorite = async () => {
+    if (togglingFav) return;
+    setTogglingFav(true);
+    const result = await toggleFavorite(item.id);
+    setTogglingFav(false);
 
-  const handleToggleFavorite = () => {
-    const added = toggleFavorite(item.id);
-    if (added) {
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not update favorites right now.");
+      return;
+    }
+
+    setLocalFavorited(result.added);
+    if (result.added) {
       toast.success(`Saved "${item.name}" to your Favorites`);
     } else {
       toast.info(`Removed "${item.name}" from Favorites`);
@@ -337,6 +250,7 @@ export function EquipmentDetailView({
 
             <motion.button
               type="button"
+              disabled={togglingFav}
               whileTap={prefersReduced ? undefined : { scale: 0.92 }}
               onClick={handleToggleFavorite}
               aria-pressed={favorited}
@@ -387,7 +301,6 @@ export function EquipmentDetailView({
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* LEFT COLUMN (7 cols): Gallery, Description, Specs, Terms, Owner */}
           <div className="space-y-6 lg:col-span-7">
-            {/* Primary Image Gallery Card */}
             <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#17113B]">
                 <AnimatePresence mode="wait">
@@ -432,7 +345,6 @@ export function EquipmentDetailView({
                 </div>
               </div>
 
-              {/* Thumbnail Rail (shown when multiple gallery photos exist) */}
               {images.length > 1 && (
                 <div className="flex items-center gap-2.5 overflow-x-auto border-t border-border p-3.5">
                   {images.map((imgSrc, idx) => {
@@ -465,7 +377,6 @@ export function EquipmentDetailView({
               )}
             </div>
 
-            {/* Title, Location & Overview Card */}
             <div className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-7">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-md bg-[#301078]/10 px-2.5 py-1 font-bold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
@@ -485,7 +396,6 @@ export function EquipmentDetailView({
                 {item.description}
               </p>
 
-              {/* 4-Tile Technical Specification Matrix */}
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   { icon: Tag, label: "Brand", value: item.brand },
@@ -516,7 +426,6 @@ export function EquipmentDetailView({
               </div>
             </div>
 
-            {/* Rental Terms & Conditions Card */}
             <div className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-7">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
@@ -545,7 +454,6 @@ export function EquipmentDetailView({
               </ul>
             </div>
 
-            {/* Verified Owner Information Card */}
             <div className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5">
@@ -623,7 +531,6 @@ export function EquipmentDetailView({
           {/* RIGHT COLUMN (5 cols): Sticky Pricing, Stock Meter & Book Now Rail */}
           <div className="lg:sticky lg:top-24 lg:col-span-5">
             <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-lg">
-              {/* Deep Purple Pricing Header */}
               <div className="bg-gradient-to-br from-[#301078] via-[#260C62] to-[#17113B] p-6 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -653,7 +560,6 @@ export function EquipmentDetailView({
                   </span>
                 </div>
 
-                {/* Tier Switcher Pills */}
                 <div
                   role="tablist"
                   aria-label="Compare rental rate tiers"
@@ -693,9 +599,7 @@ export function EquipmentDetailView({
                 </div>
               </div>
 
-              {/* Rail Body: Stock Meter, Rate Table & Primary CTAs */}
               <div className="space-y-5 p-6">
-                {/* Stock Capacity Bar */}
                 <div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-foreground">
@@ -720,7 +624,6 @@ export function EquipmentDetailView({
                   </div>
                 </div>
 
-                {/* Quick Pricing Comparison Summary */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   {pricingTiers.map((tier) => (
                     <div
@@ -742,7 +645,6 @@ export function EquipmentDetailView({
                   ))}
                 </div>
 
-                {/* Reserved Dates Callout (when present) */}
                 {item.bookedDates && item.bookedDates.length > 0 && (
                   <div className="rounded-xl border border-border bg-[#F5F5F8] p-3.5 text-xs dark:bg-[#1A1340]">
                     <p className="flex items-center gap-1.5 font-bold text-foreground">
@@ -762,7 +664,6 @@ export function EquipmentDetailView({
                   </div>
                 )}
 
-                {/* Primary Book Now + Secondary Favorite CTA */}
                 <div className="space-y-2.5">
                   <Button
                     type="button"
@@ -786,6 +687,7 @@ export function EquipmentDetailView({
                     type="button"
                     variant="outline-purple"
                     size="lg"
+                    disabled={togglingFav}
                     onClick={handleToggleFavorite}
                     className="h-11 w-full rounded-xl"
                   >
@@ -799,60 +701,43 @@ export function EquipmentDetailView({
                   </Button>
                 </div>
 
-                {/* Stripe & Verification Footnote */}
-                <div className="space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-                  <p className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 shrink-0 text-[#301078] dark:text-[#A7F000]" />
-                    <span>
-                      {item.status === "Approved"
-                        ? "Admin-approved listing • Total computed before Stripe Checkout"
-                        : item.status === "Pending"
-                        ? "Pending admin approval • Booking unlocks once verified"
-                        : "Listing rejected • Owner updates needed before re-review"}
-                    </span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Lock className="size-4 shrink-0 text-[#301078] dark:text-[#A7F000]" />
-                    <span>
-                      Payment receipt logged automatically in Rentora payments
-                      history
-                    </span>
-                  </p>
+                <div className="flex items-center justify-between border-t border-border pt-4 text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="size-3.5 text-[#301078] dark:text-[#A7F000]" />
+                    Stripe BDT Checkout
+                  </span>
+                  <span>Live Stock Verification</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Related Approved Listings */}
+        {/* Related Approved Equipment */}
         {relatedItems.length > 0 && (
-          <div className="mt-16 border-t border-border pt-12">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+          <section className="mt-16">
+            <div className="flex items-end justify-between gap-4">
               <div>
-                <h2 className="font-heading text-2xl font-extrabold tracking-tight text-[#17113B] uppercase sm:text-3xl dark:text-white">
-                  More Verified Equipment
+                <h2 className="font-heading text-2xl font-extrabold tracking-tight text-foreground uppercase">
+                  Similar Equipment in {item.category}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Compare other approved listings ready for booking across Rentora.
+                  Other admin-approved machines ready for booking
                 </p>
               </div>
               <Link
-                href="/equipment"
-                className={cn(
-                  buttonVariants({ variant: "outline-purple", size: "default" }),
-                  "rounded-xl"
-                )}
+                href={`/equipment?category=${encodeURIComponent(item.category)}`}
+                className="text-xs font-bold text-[#301078] hover:underline dark:text-[#A7F000]"
               >
-                View Full Catalog
+                View All
               </Link>
             </div>
-
-            <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {relatedItems.map((rel) => (
                 <EquipmentCard key={rel.id} item={rel} />
               ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
 

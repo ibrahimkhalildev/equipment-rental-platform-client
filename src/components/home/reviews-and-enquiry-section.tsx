@@ -11,11 +11,19 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { EQUIPMENT_CATEGORIES, SEED_REVIEWS } from "@/data/mock-data";
+import { submitEnquiryAction } from "@/actions/marketplace-actions";
+import { EQUIPMENT_CATEGORIES } from "@/data/mock-data";
 import { RentoraLogo } from "@/components/brand/rentora-logo";
 import { Button } from "@/components/ui/button";
+import type { Review } from "@/types";
 
-export function ReviewsAndEnquirySection() {
+interface ReviewsAndEnquirySectionProps {
+  reviews: Review[];
+}
+
+export function ReviewsAndEnquirySection({
+  reviews,
+}: ReviewsAndEnquirySectionProps) {
   const prefersReduced = useReducedMotion();
   const [submitting, setSubmitting] = React.useState(false);
   const [formState, setFormState] = React.useState({
@@ -38,8 +46,21 @@ export function ReviewsAndEnquirySection() {
       return;
     }
     setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 450));
+    const result = await submitEnquiryAction({
+      fullName: formState.fullName.trim(),
+      companyName: formState.companyName.trim() || undefined,
+      email: formState.email.trim(),
+      phone: formState.phone.trim(),
+      equipmentNeeded: formState.equipmentNeeded,
+      message: formState.message.trim() || undefined,
+    });
     setSubmitting(false);
+
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not submit your request. Please try again.");
+      return;
+    }
+
     toast.success(
       "Request sent! Rentora's coordination desk will follow up with matching owner availability."
     );
@@ -69,7 +90,7 @@ export function ReviewsAndEnquirySection() {
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {SEED_REVIEWS.map((review, idx) => (
+            {reviews.map((review, idx) => (
               <motion.article
                 key={review.id}
                 initial={prefersReduced ? false : { opacity: 0, y: 16 }}

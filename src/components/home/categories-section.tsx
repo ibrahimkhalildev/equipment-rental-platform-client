@@ -4,11 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { CATEGORY_CARDS } from "@/data/mock-data";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
+import type { CategoryMeta } from "@/types";
 
-export function CategoriesSection() {
+interface CategoriesSectionProps {
+  categories: CategoryMeta[];
+}
+
+export function CategoriesSection({ categories }: CategoriesSectionProps) {
   const prefersReduced = useReducedMotion();
 
   return (
@@ -38,7 +42,7 @@ export function CategoriesSection() {
 
         {/* 6 Equal-Ratio Category Cards */}
         <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {CATEGORY_CARDS.map((cat, idx) => (
+          {categories.map((cat, idx) => (
             <motion.div
               key={cat.name}
               initial={prefersReduced ? false : { opacity: 0, y: 16 }}
@@ -59,7 +63,7 @@ export function CategoriesSection() {
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span className="absolute right-3 bottom-3 rounded-lg bg-[#17113B]/85 px-2.5 py-1 text-[11px] font-semibold text-[#A7F000] backdrop-blur-xs tabular-nums">
-                    {cat.count} Units
+                    {cat.count} {cat.count === 1 ? "Listing" : "Listings"}
                   </span>
                 </div>
 

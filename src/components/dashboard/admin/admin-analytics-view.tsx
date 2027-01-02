@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Area,
@@ -16,6 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AlertTriangle,
   ArrowRight,
   Banknote,
   CalendarCheck2,
@@ -30,33 +32,33 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { moderateEquipmentAction } from "@/actions/dashboard-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { SEED_ADMIN_ANALYTICS } from "@/data/mock-data";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
+import type { AdminAnalytics, Equipment, UserProfile } from "@/types";
 
-export function AdminAnalyticsView() {
+interface AdminAnalyticsViewProps {
+  analytics: AdminAnalytics | null;
+  initialPendingItems: Equipment[];
+  users: UserProfile[];
+  apiError?: string;
+}
+
+export function AdminAnalyticsView({
+  analytics,
+  initialPendingItems,
+  users,
+  apiError,
+}: AdminAnalyticsViewProps) {
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
-  const { users, equipment, bookings, payments, moderateEquipment } =
-    useAppStore();
+  const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
 
   const pendingItems = React.useMemo(
-    () => equipment.filter((eq) => eq.status === "Pending"),
-    [equipment]
-  );
-  const approvedCount = equipment.filter((eq) => eq.status === "Approved").length;
-  const rejectedCount = equipment.filter((eq) => eq.status === "Rejected").length;
-
-  const completedInStore = bookings.filter(
-    (bk) => bk.bookingStatus === "Completed"
-  ).length;
-  const paidRevenueLive = payments
-    .filter((p) => p.status === "Paid")
-    .reduce((sum, p) => sum + p.amount, 0);
-
-  const totalRevenue = Math.max(
-    SEED_ADMIN_ANALYTICS.totalRevenue,
-    paidRevenueLive
+    () => initialPendingItems.filter((item) => !dismissedIds.includes(item.id)),
+    [initialPendingItems, dismissedIds]
   );
 
   const roleCounts = React.useMemo(() => {
@@ -66,71 +68,83 @@ export function AdminAnalyticsView() {
     return { customers, owners, admins };
   }, [users]);
 
+  const pendingCount = analytics?.pendingApprovals ?? pendingItems.length;
+  const monthlySeries = analytics?.monthlySeries ?? [];
+
   const kpis = [
     {
       label: "Total Users",
-      value: String(Math.max(SEED_ADMIN_ANALYTICS.totalUsers, users.length)),
-      sub: `${users.length} active directory profiles`,
+      value: String(analytics?.totalUsers ?? users.length),
+      sub: `${users.length} directory accounts loaded`,
       icon: Users,
       href: "/dashboard/admin/users",
     },
     {
       label: "Total Equipment",
-      value: String(
-        Math.max(SEED_ADMIN_ANALYTICS.totalEquipment, equipment.length)
-      ),
-      sub: `${approvedCount} Approved • ${rejectedCount} Rejected`,
+      value: String(analytics?.totalEquipment ?? 0),
+      sub: "Across all 6 categories",
       icon: Package,
       href: "/dashboard/admin/equipment",
     },
     {
       label: "Total Bookings",
-      value: String(
-        Math.max(SEED_ADMIN_ANALYTICS.totalBookings, bookings.length)
-      ),
-      sub: `${bookings.length} tracked active records`,
+      value: String(analytics?.totalBookings ?? 0),
+      sub: "All platform rental records",
       icon: CalendarClock,
       href: "/dashboard/admin/rentals",
     },
     {
       label: "Pending Approvals",
-      value: String(pendingItems.length),
+      value: String(pendingCount),
       sub:
-        pendingItems.length > 0
+        pendingCount > 0
           ? "Awaiting moderation action"
           : "All submissions reviewed",
       icon: Clock,
       href: "/dashboard/admin/equipment",
-      highlight: pendingItems.length > 0,
+      highlight: pendingCount > 0,
     },
     {
       label: "Completed Rentals",
-      value: String(SEED_ADMIN_ANALYTICS.completedRentals + completedInStore),
+      value: String(analytics?.completedRentals ?? 0),
       sub: "Verified closed bookings",
       icon: CalendarCheck2,
       href: "/dashboard/admin/rentals",
     },
     {
       label: "Total Revenue",
-      value: formatBDT(totalRevenue),
+      value: formatBDT(analytics?.totalRevenue ?? 0),
       sub: "Platform-wide BDT ledger",
       icon: Banknote,
     },
   ];
 
-  const handleQuickApprove = (id: string, name: string) => {
-    moderateEquipment(id, "Approved");
-    toast.success(`Approved "${name}" — now live in Rentora catalog.`);
-  };
+  const handleModerate = async (
+    id: string,
+    name: string,
+    status: "Approved" | "Rejected"
+  ) => {
+    if (busyId) return;
+    setBusyId(id);
+    const res = await moderateEquipmentAction(id, status);
+    setBusyId(null);
 
-  const handleQuickReject = (id: string, name: string) => {
-    moderateEquipment(id, "Rejected");
-    toast.info(`Marked "${name}" as Rejected.`);
+    if (!res.ok) {
+      toast.error(res.error ?? "Moderation action failed.");
+      return;
+    }
+
+    setDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (status === "Approved") {
+      toast.success(`Approved "${name}" — now live in Rentora catalog.`);
+    } else {
+      toast.info(`Marked "${name}" as Rejected.`);
+    }
+    router.refresh();
   };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Executive Header Banner */}
       <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#301078] via-[#260C62] to-[#17113B] p-6 text-white shadow-md sm:flex-row sm:items-center sm:p-7">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold tracking-wider text-[#A7F000] uppercase">
@@ -141,7 +155,7 @@ export function AdminAnalyticsView() {
             Platform Analytics &amp; Moderation
           </h1>
           <p className="mt-1 max-w-xl text-xs text-white/80 sm:text-sm">
-            Real-time oversight across Rentora users, equipment listings,
+            Live backend analytics across Rentora users, equipment listings,
             pending approvals, bookings, and BDT revenue trends.
           </p>
         </div>
@@ -154,7 +168,7 @@ export function AdminAnalyticsView() {
               "rounded-xl font-bold"
             )}
           >
-            Moderate Queue ({pendingItems.length})
+            Moderate Queue ({pendingCount})
             <ArrowRight className="size-4" />
           </Link>
           <Link
@@ -168,6 +182,13 @@ export function AdminAnalyticsView() {
           </Link>
         </div>
       </div>
+
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
 
       {/* 6 Platform KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -221,7 +242,6 @@ export function AdminAnalyticsView() {
 
       {/* Platform Charts Row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Monthly Platform Revenue Area Chart (7 cols) */}
         <div className="rounded-3xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -229,7 +249,7 @@ export function AdminAnalyticsView() {
                 Platform Revenue Trend (BDT)
               </h2>
               <p className="text-xs text-muted-foreground">
-                Gross marketplace booking volume across the last 6 months
+                Gross marketplace booking volume aggregated from backend
               </p>
             </div>
             <span className="rounded-full bg-[#301078]/10 px-3 py-1 text-xs font-bold text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
@@ -238,60 +258,69 @@ export function AdminAnalyticsView() {
           </div>
 
           <div className="mt-6 h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={SEED_ADMIN_ANALYTICS.monthlySeries}
-                margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="adminRevGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#301078" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#301078" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(148, 163, 184, 0.2)"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#8b85a6" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: "#8b85a6" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v: number) => `৳${(v / 1000000).toFixed(1)}M`}
-                />
-                <Tooltip
-                  formatter={(value) => [
-                    formatBDT(Number(value ?? 0)),
-                    "Platform Revenue",
-                  ]}
-                  contentStyle={{
-                    borderRadius: "12px",
-                    border: "1px solid rgba(167,240,0,0.35)",
-                    backgroundColor: "#17113B",
-                    color: "#ffffff",
-                    fontSize: "12px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#A7F000"
-                  strokeWidth={3}
-                  fill="url(#adminRevGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            {monthlySeries.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground">
+                No monthly revenue metrics recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={monthlySeries}
+                  margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="adminRevGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#301078" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#301078" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="rgba(148, 163, 184, 0.2)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 12, fill: "#8b85a6" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "#8b85a6" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v: number) =>
+                      v >= 1000000
+                        ? `৳${(v / 1000000).toFixed(1)}M`
+                        : `৳${Math.round(v / 1000)}k`
+                    }
+                  />
+                  <Tooltip
+                    formatter={(value) => [
+                      formatBDT(Number(value ?? 0)),
+                      "Platform Revenue",
+                    ]}
+                    contentStyle={{
+                      borderRadius: "12px",
+                      border: "1px solid rgba(167,240,0,0.35)",
+                      backgroundColor: "#17113B",
+                      color: "#ffffff",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#A7F000"
+                    strokeWidth={3}
+                    fill="url(#adminRevGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
-        {/* Monthly Booking Trends Bar Chart (5 cols) */}
         <div className="rounded-3xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-5">
           <div>
             <h2 className="font-heading text-lg font-extrabold text-foreground uppercase">
@@ -303,56 +332,61 @@ export function AdminAnalyticsView() {
           </div>
 
           <div className="mt-6 h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={SEED_ADMIN_ANALYTICS.monthlySeries}
-                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(148, 163, 184, 0.2)"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#8b85a6" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: "#8b85a6" }}
-                  axisLine={false}
-                  tickLine={false}
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  formatter={(value) => [
-                    `${Number(value ?? 0)} bookings`,
-                    "Monthly Bookings",
-                  ]}
-                  contentStyle={{
-                    borderRadius: "12px",
-                    border: "1px solid rgba(167,240,0,0.35)",
-                    backgroundColor: "#17113B",
-                    color: "#ffffff",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar
-                  dataKey="bookings"
-                  fill="#301078"
-                  radius={[8, 8, 0, 0]}
-                  maxBarSize={36}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            {monthlySeries.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground">
+                No monthly booking stats recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={monthlySeries}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="rgba(148, 163, 184, 0.2)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 12, fill: "#8b85a6" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "#8b85a6" }}
+                    axisLine={false}
+                    tickLine={false}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    formatter={(value) => [
+                      `${Number(value ?? 0)} bookings`,
+                      "Monthly Bookings",
+                    ]}
+                    contentStyle={{
+                      borderRadius: "12px",
+                      border: "1px solid rgba(167,240,0,0.35)",
+                      backgroundColor: "#17113B",
+                      color: "#ffffff",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar
+                    dataKey="bookings"
+                    fill="#301078"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={36}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
 
       {/* Bottom Row: Pending Approvals Queue + Role Mix */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Pending Moderation Queue */}
         <div className="rounded-3xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-8">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -396,6 +430,7 @@ export function AdminAnalyticsView() {
                         alt={item.name}
                         fill
                         sizes="48px"
+                        unoptimized={isUnwhitelistedImageSrc(item.image)}
                         className="object-cover"
                       />
                     </div>
@@ -417,7 +452,10 @@ export function AdminAnalyticsView() {
                       type="button"
                       variant="lime"
                       size="sm"
-                      onClick={() => handleQuickApprove(item.id, item.name)}
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        void handleModerate(item.id, item.name, "Approved")
+                      }
                       className="rounded-lg font-bold"
                     >
                       <Check className="size-3.5" />
@@ -427,7 +465,10 @@ export function AdminAnalyticsView() {
                       type="button"
                       variant="destructive"
                       size="sm"
-                      onClick={() => handleQuickReject(item.id, item.name)}
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        void handleModerate(item.id, item.name, "Rejected")
+                      }
                       className="rounded-lg"
                     >
                       <X className="size-3.5" />
@@ -440,7 +481,6 @@ export function AdminAnalyticsView() {
           )}
         </div>
 
-        {/* Directory Role Breakdown */}
         <div className="flex flex-col justify-between rounded-3xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-4">
           <div>
             <h2 className="font-heading text-lg font-extrabold text-foreground uppercase">

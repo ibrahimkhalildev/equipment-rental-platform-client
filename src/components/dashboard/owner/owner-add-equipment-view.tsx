@@ -23,11 +23,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { createEquipmentAction } from "@/actions/dashboard-actions";
 import { Button } from "@/components/ui/button";
 import { EQUIPMENT_CATEGORIES } from "@/data/mock-data";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
-import type { Equipment, EquipmentCategory, RentalType } from "@/types";
+import type { Equipment, EquipmentCategory, RentalType, UserProfile } from "@/types";
 
 const CONDITION_OPTIONS: Equipment["condition"][] = [
   "Like New",
@@ -97,9 +97,8 @@ const addEquipmentSchema = z.object({
 
 type AddEquipmentValues = z.infer<typeof addEquipmentSchema>;
 
-export function OwnerAddEquipmentView() {
+export function OwnerAddEquipmentView({ user }: { user: UserProfile }) {
   const router = useRouter();
-  const { user, addEquipment } = useAppStore();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [imageMode, setImageMode] = React.useState<"upload" | "url">("upload");
   const [uploading, setUploading] = React.useState(false);
@@ -192,7 +191,7 @@ export function OwnerAddEquipmentView() {
       .map((line) => line.trim())
       .filter(Boolean);
 
-    const created = addEquipment({
+    const result = await createEquipmentAction({
       name: values.name,
       description: values.description,
       category: values.category,
@@ -207,15 +206,16 @@ export function OwnerAddEquipmentView() {
       rentalTerms: parsedTerms,
     });
 
-    if (!created) {
-      toast.error("Unable to publish listing right now.");
+    if (!result.ok) {
+      toast.error(result.error ?? "Unable to publish listing right now.");
       return;
     }
 
     toast.success(
-      `"${created.name}" submitted! Status set to Pending admin approval.`
+      `"${result.equipment?.name ?? values.name}" submitted! Status set to Pending admin approval.`
     );
     router.push("/dashboard/owner/my-equipment");
+    router.refresh();
   };
 
   const inputClass =

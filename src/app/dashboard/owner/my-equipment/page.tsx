@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { DashboardSectionSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { OwnerMyEquipmentView } from "@/components/dashboard/owner/owner-my-equipment-view";
-
-export const instant = false;
+import { fetchOwnerEquipmentServer, requireRole } from "@/lib/server-auth";
 
 export const metadata: Metadata = {
   title: "My Equipment — Owner Dashboard",
@@ -9,6 +10,19 @@ export const metadata: Metadata = {
     "Manage your listed equipment rates, available quantities, and approval statuses in Rentora.",
 };
 
+async function OwnerMyEquipmentServer() {
+  const ctx = await requireRole("owner", "/dashboard/owner/my-equipment");
+  const res = await fetchOwnerEquipmentServer(ctx.token, { limit: 100 });
+
+  return (
+    <OwnerMyEquipmentView initialItems={res.items} apiError={res.error} />
+  );
+}
+
 export default function OwnerMyEquipmentPage() {
-  return <OwnerMyEquipmentView />;
+  return (
+    <Suspense fallback={<DashboardSectionSkeleton />}>
+      <OwnerMyEquipmentServer />
+    </Suspense>
+  );
 }

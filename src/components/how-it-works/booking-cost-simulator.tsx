@@ -21,7 +21,7 @@ import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
 import { useAppStore } from "@/providers/app-store-provider";
-import type { RentalType } from "@/types";
+import type { Equipment, RentalType } from "@/types";
 
 const PLAN_OPTIONS: { id: RentalType; label: string; unitSingular: string; maxDuration: number }[] = [
   { id: "Daily", label: "Daily", unitSingular: "day", maxDuration: 14 },
@@ -29,10 +29,14 @@ const PLAN_OPTIONS: { id: RentalType; label: string; unitSingular: string; maxDu
   { id: "Monthly", label: "Monthly", unitSingular: "month", maxDuration: 6 },
 ];
 
-export function BookingCostSimulator() {
+export function BookingCostSimulator({
+  equipment,
+}: {
+  equipment: Equipment[];
+}) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
-  const { equipment, isAuthenticated } = useAppStore();
+  const { isAuthenticated } = useAppStore();
 
   const approvedList = React.useMemo(
     () => equipment.filter((item) => item.status === "Approved").slice(0, 4),
@@ -40,7 +44,7 @@ export function BookingCostSimulator() {
   );
 
   const [selectedId, setSelectedId] = React.useState(
-    approvedList[0]?.id ?? "eq-excavator-20t"
+    approvedList[0]?.id ?? ""
   );
   const [rentalType, setRentalType] = React.useState<RentalType>("Daily");
   const [duration, setDuration] = React.useState(3);

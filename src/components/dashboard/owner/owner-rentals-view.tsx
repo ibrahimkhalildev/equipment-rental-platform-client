@@ -3,7 +3,9 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -12,10 +14,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { updateBookingStatusAction } from "@/actions/dashboard-actions";
 import { Button } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
-import type { BookingStatus, PaymentStatus } from "@/types";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
+import type { Booking, BookingStatus, PaymentStatus } from "@/types";
 
 const PAGE_SIZE = 5;
 
@@ -38,26 +41,39 @@ function paymentPill(status: PaymentStatus) {
   );
 }
 
-export function OwnerRentalsView() {
-  const { user, bookings, updateBookingStatus } = useAppStore();
+interface OwnerRentalsViewProps {
+  initialBookings: Booking[];
+  apiError?: string;
+}
+
+export function OwnerRentalsView({
+  initialBookings,
+  apiError,
+}: OwnerRentalsViewProps) {
+  const router = useRouter();
+  const [statusOverrides, setStatusOverrides] = React.useState<
+    Record<string, BookingStatus>
+  >({});
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<"All" | BookingStatus>(
     "All"
   );
   const [page, setPage] = React.useState(1);
+  const [updatingId, setUpdatingId] = React.useState<string | null>(null);
 
-  const ownerBookings = React.useMemo(() => {
-    if (!user) return [];
-    const emailLower = user.email.toLowerCase();
-    return bookings.filter(
-      (bk) =>
-        bk.ownerId === user.id || bk.ownerEmail.toLowerCase() === emailLower
-    );
-  }, [bookings, user]);
+  const bookings = React.useMemo(
+    () =>
+      initialBookings.map((bk) =>
+        statusOverrides[bk.id]
+          ? { ...bk, bookingStatus: statusOverrides[bk.id] }
+          : bk
+      ),
+    [initialBookings, statusOverrides]
+  );
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return ownerBookings.filter((bk) => {
+    return bookings.filter((bk) => {
       if (statusFilter !== "All" && bk.bookingStatus !== statusFilter) {
         return false;
       }
@@ -69,7 +85,7 @@ export function OwnerRentalsView() {
         bk.bookingRef.toLowerCase().includes(q)
       );
     });
-  }, [ownerBookings, search, statusFilter]);
+  }, [bookings, search, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -78,13 +94,23 @@ export function OwnerRentalsView() {
     safePage * PAGE_SIZE
   );
 
-  const handleStatusChange = (
+  const handleStatusChange = async (
     bookingId: string,
     bookingRef: string,
     nextStatus: BookingStatus
   ) => {
-    updateBookingStatus(bookingId, nextStatus);
+    setUpdatingId(bookingId);
+    const res = await updateBookingStatusAction(bookingId, nextStatus);
+    setUpdatingId(null);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to update booking status.");
+      return;
+    }
+
+    setStatusOverrides((prev) => ({ ...prev, [bookingId]: nextStatus }));
     toast.success(`Updated booking ${bookingRef} to ${nextStatus}.`);
+    router.refresh();
   };
 
   return (
@@ -99,8 +125,14 @@ export function OwnerRentalsView() {
         </p>
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Toolbar */}
         <div className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:px-6">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -152,7 +184,6 @@ export function OwnerRentalsView() {
           </div>
         ) : (
           <>
-            {/* Desktop Bookings Table */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -193,6 +224,7 @@ export function OwnerRentalsView() {
                               alt={bk.equipmentName}
                               fill
                               sizes="40px"
+                              unoptimized={isUnwhitelistedImageSrc(bk.equipmentImage)}
                               className="object-cover"
                             />
                           </div>
@@ -236,15 +268,16 @@ export function OwnerRentalsView() {
                       <td className="px-5 py-4">
                         <select
                           aria-label={`Update booking status for ${bk.bookingRef}`}
+                          disabled={updatingId === bk.id}
                           value={bk.bookingStatus}
                           onChange={(e) =>
-                            handleStatusChange(
+                            void handleStatusChange(
                               bk.id,
                               bk.bookingRef,
                               e.target.value as BookingStatus
                             )
                           }
-                          className="h-8.5 cursor-pointer rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
+                          className="h-8.5 cursor-pointer rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground outline-none focus:border-[#301078] disabled:opacity-50 dark:focus:border-[#A7F000]"
                         >
                           {BOOKING_STATUS_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>
@@ -259,7 +292,6 @@ export function OwnerRentalsView() {
               </table>
             </div>
 
-            {/* Mobile & Tablet Card Stack */}
             <div className="divide-y divide-border lg:hidden">
               {paginated.map((bk) => (
                 <div key={bk.id} className="space-y-3 p-4">
@@ -299,15 +331,16 @@ export function OwnerRentalsView() {
                     </span>
                     <select
                       aria-label={`Update booking status for ${bk.bookingRef}`}
+                      disabled={updatingId === bk.id}
                       value={bk.bookingStatus}
                       onChange={(e) =>
-                        handleStatusChange(
+                        void handleStatusChange(
                           bk.id,
                           bk.bookingRef,
                           e.target.value as BookingStatus
                         )
                       }
-                      className="h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground"
+                      className="h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground disabled:opacity-50"
                     >
                       {BOOKING_STATUS_OPTIONS.map((opt) => (
                         <option key={opt} value={opt}>

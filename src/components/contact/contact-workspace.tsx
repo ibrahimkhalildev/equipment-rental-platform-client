@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { submitEnquiryAction } from "@/actions/marketplace-actions";
 import { Button } from "@/components/ui/button";
 import { UpperCodesLogoMark } from "@/components/brand/uppercodes-brand";
 import { UPPERCODES_BRAND } from "@/data/mock-data";
@@ -146,8 +147,25 @@ export function ContactWorkspace() {
   };
 
   const onSubmit = async (values: ContactFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 550));
-    const refId = generateSupportTicketId();
+    const result = await submitEnquiryAction({
+      fullName: values.fullName,
+      email: values.email,
+      phone: values.phone,
+      companyName: values.organization || undefined,
+      equipmentNeeded: values.equipmentCategory || QUOTE_CATEGORIES[0],
+      message: values.contextDetail
+        ? `[${activeTopic.label} - ${values.contextDetail}] ${values.message}`
+        : `[${activeTopic.label}] ${values.message}`,
+      topic: activeTopic.id,
+      contextDetail: values.contextDetail || undefined,
+    });
+
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not send your message. Please try again.");
+      return;
+    }
+
+    const refId = result.reference ?? generateSupportTicketId();
 
     setSubmittedTicket({
       reference: refId,

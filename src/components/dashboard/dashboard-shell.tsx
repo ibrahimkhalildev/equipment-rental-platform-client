@@ -5,13 +5,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowUpRight,
+  BarChart3,
+  CalendarCheck2,
+  CalendarClock,
   Compass,
+  Heart,
   Home,
-  Lock,
   LogOut,
   Menu,
-  ShieldAlert,
+  Package,
+  PlusCircle,
+  User,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -29,21 +36,47 @@ import {
   getDashboardPathForRole,
   useAppStore,
 } from "@/providers/app-store-provider";
-import type { UserRole } from "@/types";
+import type { UserProfile, UserRole } from "@/types";
+
+export type DashboardIconName =
+  | "calendar-check"
+  | "calendar-clock"
+  | "heart"
+  | "user"
+  | "users"
+  | "bar-chart"
+  | "package"
+  | "plus-circle";
 
 export interface DashboardNavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: DashboardIconName;
   badge?: number;
   exact?: boolean;
 }
 
+const ICON_MAP: Record<
+  DashboardIconName,
+  React.ComponentType<{ className?: string }>
+> = {
+  "calendar-check": CalendarCheck2,
+  "calendar-clock": CalendarClock,
+  heart: Heart,
+  user: User,
+  users: Users,
+  "bar-chart": BarChart3,
+  package: Package,
+  "plus-circle": PlusCircle,
+};
+
 interface DashboardShellProps {
+  user: UserProfile;
   allowedRole: UserRole;
   portalTitle: string;
   portalSubtitle: string;
   navItems: DashboardNavItem[];
+  backendAuthError?: string;
   children: React.ReactNode;
 }
 
@@ -53,130 +86,31 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Admin Portal",
 };
 
-function DashboardLoadingSkeleton() {
-  return (
-    <div className="flex min-h-screen bg-[#F5F5F8] dark:bg-[#0E0A21]">
-      <div className="hidden w-68 shrink-0 bg-[#17113B] p-6 lg:block">
-        <div className="h-8 w-36 animate-pulse rounded-lg bg-white/10" />
-        <div className="mt-8 space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-10 animate-pulse rounded-xl bg-white/8"
-            />
-          ))}
-        </div>
-      </div>
-      <div className="flex-1 p-6 sm:p-8">
-        <div className="h-12 w-72 animate-pulse rounded-xl bg-muted" />
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-28 animate-pulse rounded-2xl border border-border bg-card"
-            />
-          ))}
-        </div>
-        <div className="mt-6 h-80 animate-pulse rounded-2xl border border-border bg-card" />
-      </div>
-    </div>
-  );
-}
-
 export function DashboardShell({
+  user: serverUser,
   allowedRole,
   portalTitle,
   portalSubtitle,
   navItems,
+  backendAuthError,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const prefersReduced = useReducedMotion();
-  const { user, isAuthenticated, isHydrated, logout } = useAppStore();
+  const { user: clientUser, logout } = useAppStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
-  // Reload-safe private route & role guard: always wait for full hydration first
-  React.useEffect(() => {
-    if (!isHydrated) return;
-    if (!isAuthenticated || !user) {
-      router.replace(
-        `/login?redirect=${encodeURIComponent(pathname || getDashboardPathForRole(allowedRole))}`
-      );
-      return;
-    }
-    if (user.role !== allowedRole) {
-      router.replace(getDashboardPathForRole(user.role));
-    }
-  }, [isHydrated, isAuthenticated, user, allowedRole, pathname, router]);
+  const user =
+    clientUser && clientUser.id === serverUser.id ? clientUser : serverUser;
 
   const handleLogout = async () => {
     await logout();
     toast.success("Logged out successfully");
     setMobileOpen(false);
     router.push("/");
+    router.refresh();
   };
-
-  if (!isHydrated) {
-    return <DashboardLoadingSkeleton />;
-  }
-
-  if (!isAuthenticated || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F5F8] p-6 dark:bg-[#0E0A21]">
-        <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
-          <span className="mx-auto flex size-13 items-center justify-center rounded-2xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-            <Lock className="size-6" />
-          </span>
-          <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-            Sign In Required
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Redirecting you to login so you can access your {ROLE_LABELS[allowedRole]}.
-          </p>
-          <Link
-            href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
-            className={cn(
-              buttonVariants({ variant: "lime", size: "lg" }),
-              "mt-6 w-full rounded-xl font-bold"
-            )}
-          >
-            Go to Login
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (user.role !== allowedRole) {
-    const targetDashboard = getDashboardPathForRole(user.role);
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F5F8] p-6 dark:bg-[#0E0A21]">
-        <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
-          <span className="mx-auto flex size-13 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-300">
-            <ShieldAlert className="size-6" />
-          </span>
-          <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground">
-            Redirecting to Your Workspace
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Your account is signed in with the{" "}
-            <strong className="capitalize text-foreground">{user.role}</strong>{" "}
-            role. Opening your authorized dashboard now.
-          </p>
-          <Link
-            href={targetDashboard}
-            className={cn(
-              buttonVariants({ variant: "lime", size: "lg" }),
-              "mt-6 w-full rounded-xl font-bold"
-            )}
-          >
-            Open {ROLE_LABELS[user.role]}
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   const hasCustomAvatar = Boolean(
     user.photo && /^https?:\/\//i.test(user.photo)
@@ -190,9 +124,12 @@ export function DashboardShell({
   const activeNav = navItems.find(isNavItemActive) ?? navItems[0];
 
   const renderNavLinks = (isMobile = false) => (
-    <nav aria-label={`${ROLE_LABELS[allowedRole]} navigation`} className="space-y-1.5">
+    <nav
+      aria-label={`${ROLE_LABELS[allowedRole]} navigation`}
+      className="space-y-1.5"
+    >
       {navItems.map((item) => {
-        const Icon = item.icon;
+        const Icon = ICON_MAP[item.icon];
         const active = isNavItemActive(item);
         return (
           <Link
@@ -280,8 +217,8 @@ export function DashboardShell({
           </div>
         </div>
 
-        {/* Bottom User Card & Logout (extra bottom margin clears floating RolePreviewBar) */}
-        <div className="mt-4 border-t border-white/10 pt-4 pb-12">
+        {/* Bottom User Card & Logout */}
+        <div className="mt-4 border-t border-white/10 pt-4">
           <div className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] p-2.5">
             {hasCustomAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -317,10 +254,8 @@ export function DashboardShell({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Dashboard Top Bar */}
         <header className="sticky top-0 z-30 flex h-17 items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:bg-[#140F33]/95">
           <div className="flex min-w-0 items-center gap-3">
-            {/* Mobile Sidebar Trigger */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger
                 render={
@@ -343,7 +278,7 @@ export function DashboardShell({
                     <RentoraLogo variant="dark" size="sm" href="/" />
                   </SheetTitle>
                 </SheetHeader>
-                <div className="flex flex-1 flex-col justify-between p-4 pb-16">
+                <div className="flex flex-1 flex-col justify-between p-4 pb-8">
                   <div className="space-y-5">
                     {renderNavLinks(true)}
                     <div className="space-y-1 border-t border-white/10 pt-4">
@@ -430,8 +365,21 @@ export function DashboardShell({
           </div>
         </header>
 
-        {/* Scrollable Workspace Body */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {backendAuthError && (
+            <div
+              role="alert"
+              className="mx-auto mb-6 flex max-w-7xl items-start gap-3 rounded-2xl border border-amber-400/60 bg-amber-400/12 px-5 py-3.5 text-sm text-amber-950 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 size-4.5 shrink-0" />
+              <div>
+                <p className="font-bold">Backend API JWT Connection Notice</p>
+                <p className="mt-0.5 text-xs opacity-90">{backendAuthError}</p>
+              </div>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

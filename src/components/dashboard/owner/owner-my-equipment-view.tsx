@@ -3,12 +3,15 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
+  Loader2,
   Pencil,
   PlusCircle,
   Search,
@@ -17,6 +20,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import {
+  deleteEquipmentAction,
+  updateEquipmentAction,
+} from "@/actions/dashboard-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +35,6 @@ import {
 } from "@/components/ui/dialog";
 import { formatBDT } from "@/lib/currency";
 import { isUnwhitelistedImageSrc } from "@/lib/utils";
-import { useAppStore } from "@/providers/app-store-provider";
 import type { Equipment, EquipmentStatus, RentalType } from "@/types";
 
 const PAGE_SIZE = 6;
@@ -61,35 +67,46 @@ function statusBadge(status: EquipmentStatus) {
   );
 }
 
-export function OwnerMyEquipmentView() {
-  const { user, equipment, updateEquipment, deleteEquipment } = useAppStore();
+interface OwnerMyEquipmentViewProps {
+  initialItems: Equipment[];
+  apiError?: string;
+}
+
+export function OwnerMyEquipmentView({
+  initialItems,
+  apiError,
+}: OwnerMyEquipmentViewProps) {
+  const router = useRouter();
+  const [itemOverrides, setItemOverrides] = React.useState<
+    Record<string, Equipment>
+  >({});
+  const [removedIds, setRemovedIds] = React.useState<string[]>([]);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<StatusTab>("All");
   const [page, setPage] = React.useState(1);
 
-  // Edit modal state
   const [editingItem, setEditingItem] = React.useState<Equipment | null>(null);
   const [editName, setEditName] = React.useState("");
   const [editLocation, setEditLocation] = React.useState("");
   const [editPrice, setEditPrice] = React.useState(0);
   const [editRentalType, setEditRentalType] = React.useState<RentalType>("Daily");
   const [editQty, setEditQty] = React.useState(1);
+  const [savingEdit, setSavingEdit] = React.useState(false);
 
-  // Delete confirmation modal state
   const [deletingItem, setDeletingItem] = React.useState<Equipment | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
-  const myEquipment = React.useMemo(() => {
-    if (!user) return [];
-    const emailLower = user.email.toLowerCase();
-    return equipment.filter(
-      (eq) =>
-        eq.owner.id === user.id || eq.owner.email.toLowerCase() === emailLower
-    );
-  }, [equipment, user]);
+  const items = React.useMemo(
+    () =>
+      initialItems
+        .filter((eq) => !removedIds.includes(eq.id))
+        .map((eq) => itemOverrides[eq.id] ?? eq),
+    [initialItems, removedIds, itemOverrides]
+  );
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return myEquipment.filter((eq) => {
+    return items.filter((eq) => {
       if (statusFilter !== "All" && eq.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -99,7 +116,7 @@ export function OwnerMyEquipmentView() {
         eq.brand.toLowerCase().includes(q)
       );
     });
-  }, [myEquipment, search, statusFilter]);
+  }, [items, search, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -117,9 +134,9 @@ export function OwnerMyEquipmentView() {
     setEditQty(item.availableQuantity);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingItem) return;
+    if (!editingItem || savingEdit) return;
     if (!editName.trim() || editPrice < 100 || editQty < 0) {
       toast.error("Provide a valid name, price (≥ ৳100), and quantity.");
       return;
@@ -129,8 +146,11 @@ export function OwnerMyEquipmentView() {
       editRentalType === "Weekly" ? editPrice : Math.round(editPrice * 6);
     const nextMonthly =
       editRentalType === "Monthly" ? editPrice : Math.round(editPrice * 20);
+    const nextAvailability: Equipment["availability"] =
+      editQty === 0 ? "Unavailable" : editQty <= 2 ? "Limited" : "Available";
 
-    updateEquipment(editingItem.id, {
+    setSavingEdit(true);
+    const res = await updateEquipmentAction(editingItem.id, {
       name: editName.trim(),
       location: editLocation.trim() || editingItem.location,
       rentalPrice: editPrice,
@@ -139,19 +159,50 @@ export function OwnerMyEquipmentView() {
       monthlyPrice: nextMonthly,
       availableQuantity: editQty,
       totalQuantity: Math.max(editingItem.totalQuantity, editQty),
-      availability:
-        editQty === 0 ? "Unavailable" : editQty <= 2 ? "Limited" : "Available",
+      availability: nextAvailability,
     });
+    setSavingEdit(false);
 
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to update equipment listing.");
+      return;
+    }
+
+    const nextItem: Equipment = res.equipment ?? {
+      ...editingItem,
+      name: editName.trim(),
+      location: editLocation.trim() || editingItem.location,
+      rentalPrice: editPrice,
+      rentalType: editRentalType,
+      weeklyPrice: nextWeekly,
+      monthlyPrice: nextMonthly,
+      availableQuantity: editQty,
+      totalQuantity: Math.max(editingItem.totalQuantity, editQty),
+      availability: nextAvailability,
+    };
+    setItemOverrides((prev) => ({ ...prev, [editingItem.id]: nextItem }));
     toast.success(`Updated "${editName.trim()}".`);
     setEditingItem(null);
+    router.refresh();
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingItem) return;
-    deleteEquipment(deletingItem.id);
+  const handleConfirmDelete = async () => {
+    if (!deletingItem || deleting) return;
+    setDeleting(true);
+    const res = await deleteEquipmentAction(deletingItem.id);
+    setDeleting(false);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to delete equipment listing.");
+      return;
+    }
+
+    setRemovedIds((prev) =>
+      prev.includes(deletingItem.id) ? prev : [...prev, deletingItem.id]
+    );
     toast.success(`Deleted "${deletingItem.name}" from your fleet.`);
     setDeletingItem(null);
+    router.refresh();
   };
 
   return (
@@ -163,8 +214,8 @@ export function OwnerMyEquipmentView() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage rates, live stock quantities, and moderation statuses across
-            your {myEquipment.length} listed machine
-            {myEquipment.length === 1 ? "" : "s"}.
+            your {items.length} listed machine
+            {items.length === 1 ? "" : "s"}.
           </p>
         </div>
 
@@ -180,8 +231,14 @@ export function OwnerMyEquipmentView() {
         </Link>
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Toolbar */}
         <div className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:px-6">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -233,7 +290,6 @@ export function OwnerMyEquipmentView() {
           </div>
         ) : (
           <>
-            {/* Desktop Management Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -330,7 +386,6 @@ export function OwnerMyEquipmentView() {
               </table>
             </div>
 
-            {/* Mobile Cards */}
             <div className="divide-y divide-border md:hidden">
               {paginated.map((item) => (
                 <div key={item.id} className="space-y-3 p-4">
@@ -519,6 +574,7 @@ export function OwnerMyEquipmentView() {
               <Button
                 type="button"
                 variant="outline"
+                disabled={savingEdit}
                 onClick={() => setEditingItem(null)}
                 className="rounded-xl"
               >
@@ -527,9 +583,17 @@ export function OwnerMyEquipmentView() {
               <Button
                 type="submit"
                 variant="lime"
+                disabled={savingEdit}
                 className="rounded-xl font-bold"
               >
-                Save Changes
+                {savingEdit ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -556,6 +620,7 @@ export function OwnerMyEquipmentView() {
             <Button
               type="button"
               variant="outline"
+              disabled={deleting}
               onClick={() => setDeletingItem(null)}
               className="rounded-xl"
             >
@@ -564,10 +629,18 @@ export function OwnerMyEquipmentView() {
             <Button
               type="button"
               variant="destructive"
+              disabled={deleting}
               onClick={handleConfirmDelete}
               className="rounded-xl font-bold"
             >
-              Delete Listing
+              {deleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Listing"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

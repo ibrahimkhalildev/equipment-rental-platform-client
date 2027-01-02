@@ -3,35 +3,65 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
   ExternalLink,
   Heart,
+  Loader2,
   MapPin,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { removeFavoriteAction } from "@/actions/marketplace-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
 import { useAppStore } from "@/providers/app-store-provider";
+import type { Equipment } from "@/types";
 
-export function CustomerFavoritesView() {
+interface CustomerFavoritesViewProps {
+  initialItems: Equipment[];
+  apiError?: string;
+}
+
+export function CustomerFavoritesView({
+  initialItems,
+  apiError,
+}: CustomerFavoritesViewProps) {
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
-  const { equipment, favoriteIds, toggleFavorite } = useAppStore();
+  const { syncFavoriteIds } = useAppStore();
+  const [removedIds, setRemovedIds] = React.useState<string[]>([]);
+  const [removingId, setRemovingId] = React.useState<string | null>(null);
 
-  const savedItems = React.useMemo(
-    () => equipment.filter((item) => favoriteIds.includes(item.id)),
-    [equipment, favoriteIds]
+  const items = React.useMemo(
+    () => initialItems.filter((item) => !removedIds.includes(item.id)),
+    [initialItems, removedIds]
   );
 
-  const handleRemove = (id: string, name: string) => {
-    toggleFavorite(id);
+  const handleRemove = async (id: string, name: string) => {
+    if (removingId) return;
+    setRemovingId(id);
+    const res = await removeFavoriteAction(id);
+    setRemovingId(null);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to remove favorite.");
+      return;
+    }
+
+    const next = items.filter((i) => i.id !== id);
+    setRemovedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    syncFavoriteIds(res.favoriteIds ?? next.map((i) => i.id));
     toast.info(`Removed "${name}" from your Favorites.`);
+    router.refresh();
   };
 
   return (
@@ -59,8 +89,15 @@ export function CustomerFavoritesView() {
         </Link>
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {savedItems.length === 0 ? (
+        {items.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-[#301078]/10 text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
               <Heart className="size-7" />
@@ -85,7 +122,6 @@ export function CustomerFavoritesView() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -100,7 +136,7 @@ export function CustomerFavoritesView() {
                 </thead>
                 <tbody className="divide-y divide-border/80">
                   <AnimatePresence initial={false}>
-                    {savedItems.map((item) => (
+                    {items.map((item) => (
                       <motion.tr
                         key={item.id}
                         layout={!prefersReduced}
@@ -118,6 +154,7 @@ export function CustomerFavoritesView() {
                                 alt={item.name}
                                 fill
                                 sizes="48px"
+                                unoptimized={isUnwhitelistedImageSrc(item.image)}
                                 className="object-cover"
                               />
                             </div>
@@ -185,11 +222,16 @@ export function CustomerFavoritesView() {
                               type="button"
                               variant="destructive"
                               size="sm"
+                              disabled={removingId === item.id}
                               onClick={() => handleRemove(item.id, item.name)}
                               aria-label={`Remove ${item.name} from favorites`}
                               className="rounded-lg"
                             >
-                              <Trash2 className="size-3.5" />
+                              {removingId === item.id ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="size-3.5" />
+                              )}
                               Remove
                             </Button>
                           </div>
@@ -201,9 +243,8 @@ export function CustomerFavoritesView() {
               </table>
             </div>
 
-            {/* Mobile Card Layout */}
             <div className="divide-y divide-border md:hidden">
-              {savedItems.map((item) => (
+              {items.map((item) => (
                 <div key={item.id} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
                     <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -212,6 +253,7 @@ export function CustomerFavoritesView() {
                         alt={item.name}
                         fill
                         sizes="64px"
+                        unoptimized={isUnwhitelistedImageSrc(item.image)}
                         className="object-cover"
                       />
                     </div>
@@ -241,6 +283,7 @@ export function CustomerFavoritesView() {
                       type="button"
                       variant="destructive"
                       size="sm"
+                      disabled={removingId === item.id}
                       onClick={() => handleRemove(item.id, item.name)}
                       className="rounded-lg"
                     >

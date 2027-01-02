@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,8 +22,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { updateProfileAction } from "@/actions/dashboard-actions";
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 import { useAppStore } from "@/providers/app-store-provider";
+import type { UserProfile } from "@/types";
 
 const profileSchema = z.object({
   name: z
@@ -44,20 +48,21 @@ const profileSchema = z.object({
       },
       { message: "Enter a valid http(s):// image URL or upload a photo." }
     ),
-  phone: z
-    .string()
-    .trim()
-    .max(30, "Phone number is too long."),
-  address: z
-    .string()
-    .trim()
-    .max(200, "Address must be 200 characters or fewer."),
+  phone: z.string().trim().max(30, "Phone number is too long."),
+  address: z.string().trim().max(200, "Address must be 200 characters or fewer."),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
-export function ProfileSettingsView() {
-  const { user, updateProfile } = useAppStore();
+interface ProfileSettingsViewProps {
+  initialProfile: UserProfile;
+}
+
+export function ProfileSettingsView({
+  initialProfile,
+}: ProfileSettingsViewProps) {
+  const router = useRouter();
+  const { refreshSession } = useAppStore();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [photoMode, setPhotoMode] = React.useState<"url" | "upload">("url");
   const [uploading, setUploading] = React.useState(false);
@@ -70,21 +75,20 @@ export function ProfileSettingsView() {
     handleSubmit,
     control,
     setValue,
+    reset,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    values: {
-      name: user?.name ?? "",
-      photo: user?.photo ?? "",
-      phone: user?.phone ?? "",
-      address: user?.address ?? "",
+    defaultValues: {
+      name: initialProfile.name ?? "",
+      photo: initialProfile.photo ?? "",
+      phone: initialProfile.phone ?? "",
+      address: initialProfile.address ?? "",
     },
   });
 
   const watchedPhoto = useWatch({ control, name: "photo" }) ?? "";
-  const watchedName = useWatch({ control, name: "name" }) ?? user?.name ?? "";
-
-  if (!user) return null;
+  const watchedName = useWatch({ control, name: "name" }) ?? initialProfile.name;
 
   const canShowImage =
     Boolean(watchedPhoto.trim()) &&
@@ -130,13 +134,39 @@ export function ProfileSettingsView() {
   };
 
   const onSubmit = async (values: ProfileFormValues) => {
-    await new Promise((r) => setTimeout(r, 250));
-    updateProfile({
+    const nextPhoto = values.photo.trim() || "/images/brand/rentora-mark.png";
+    const result = await updateProfileAction({
       name: values.name.trim(),
-      photo: values.photo.trim() || "/images/brand/rentora-mark.png",
+      photo: nextPhoto,
       phone: values.phone.trim(),
       address: values.address.trim(),
     });
+
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not update profile settings.");
+      return;
+    }
+
+    // Keep BetterAuth user session fields aligned too
+    try {
+      await authClient.updateUser({
+        name: values.name.trim(),
+        image: nextPhoto,
+        phone: values.phone.trim(),
+        address: values.address.trim(),
+      });
+    } catch {
+      // Backend MongoDB profile is already updated
+    }
+
+    reset({
+      name: values.name.trim(),
+      photo: nextPhoto,
+      phone: values.phone.trim(),
+      address: values.address.trim(),
+    });
+    await refreshSession();
+    router.refresh();
     toast.success("Profile settings updated.");
   };
 
@@ -156,7 +186,6 @@ export function ProfileSettingsView() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Identity Summary Card */}
         <div className="lg:col-span-4">
           <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
             <div className="h-24 bg-gradient-to-br from-[#301078] via-[#260C62] to-[#17113B]" />
@@ -181,14 +210,14 @@ export function ProfileSettingsView() {
               <div className="mt-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-heading text-xl font-extrabold text-foreground">
-                    {watchedName || user.name}
+                    {watchedName || initialProfile.name}
                   </h2>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#301078]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#301078] dark:bg-[#A7F000]/15 dark:text-[#A7F000]">
-                    {user.role}
+                    {initialProfile.role}
                   </span>
                 </div>
                 <p className="mt-1 truncate text-xs text-muted-foreground">
-                  {user.email}
+                  {initialProfile.email}
                 </p>
               </div>
 
@@ -208,7 +237,7 @@ export function ProfileSettingsView() {
                     Joined
                   </span>
                   <span className="font-semibold text-foreground tabular-nums">
-                    {user.createdAt}
+                    {initialProfile.createdAt}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-muted-foreground">
@@ -217,7 +246,7 @@ export function ProfileSettingsView() {
                     Role Guard
                   </span>
                   <span className="font-semibold capitalize text-foreground">
-                    {user.role} Access
+                    {initialProfile.role} Access
                   </span>
                 </div>
               </div>
@@ -225,7 +254,6 @@ export function ProfileSettingsView() {
           </div>
         </div>
 
-        {/* Right Profile Editor Form */}
         <div className="lg:col-span-8">
           <form
             onSubmit={handleSubmit(onSubmit)}
@@ -236,13 +264,11 @@ export function ProfileSettingsView() {
               Personal Details
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Changes sync immediately to your Rentora header and pre-fill
-              future booking forms.
+              Changes save directly to your Rentora account profile via the API.
             </p>
 
             <div className="mt-6 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {/* Full Name */}
                 <div>
                   <label
                     htmlFor="profile-name"
@@ -270,7 +296,6 @@ export function ProfileSettingsView() {
                   )}
                 </div>
 
-                {/* Email (Read-only) */}
                 <div>
                   <label
                     htmlFor="profile-email"
@@ -283,7 +308,7 @@ export function ProfileSettingsView() {
                     <input
                       id="profile-email"
                       type="email"
-                      value={user.email}
+                      value={initialProfile.email}
                       readOnly
                       disabled
                       className="h-11 w-full cursor-not-allowed rounded-xl border border-border bg-muted/60 pr-3.5 pl-10 text-sm text-muted-foreground"
@@ -292,7 +317,6 @@ export function ProfileSettingsView() {
                 </div>
               </div>
 
-              {/* Profile Image (URL or imgbb Upload) */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
@@ -385,7 +409,6 @@ export function ProfileSettingsView() {
                 )}
               </div>
 
-              {/* Phone & Address */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label

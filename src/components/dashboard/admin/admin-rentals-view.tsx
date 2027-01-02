@@ -3,13 +3,15 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { updateBookingStatusAction } from "@/actions/dashboard-actions";
 import { Button } from "@/components/ui/button";
 import { formatBDT } from "@/lib/currency";
-import { useAppStore } from "@/providers/app-store-provider";
-import type { BookingStatus, PaymentStatus } from "@/types";
+import { isUnwhitelistedImageSrc } from "@/lib/utils";
+import type { Booking, BookingStatus, PaymentStatus } from "@/types";
 
 const PAGE_SIZE = 6;
 
@@ -32,13 +34,35 @@ function paymentBadge(status: PaymentStatus) {
   );
 }
 
-export function AdminRentalsView() {
-  const { bookings, updateBookingStatus } = useAppStore();
+interface AdminRentalsViewProps {
+  initialBookings: Booking[];
+  apiError?: string;
+}
+
+export function AdminRentalsView({
+  initialBookings,
+  apiError,
+}: AdminRentalsViewProps) {
+  const router = useRouter();
+  const [statusOverrides, setStatusOverrides] = React.useState<
+    Record<string, BookingStatus>
+  >({});
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<"All" | BookingStatus>(
     "All"
   );
   const [page, setPage] = React.useState(1);
+  const [updatingId, setUpdatingId] = React.useState<string | null>(null);
+
+  const bookings = React.useMemo(
+    () =>
+      initialBookings.map((bk) =>
+        statusOverrides[bk.id]
+          ? { ...bk, bookingStatus: statusOverrides[bk.id] }
+          : bk
+      ),
+    [initialBookings, statusOverrides]
+  );
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,13 +87,23 @@ export function AdminRentalsView() {
     safePage * PAGE_SIZE
   );
 
-  const handleStatusChange = (
+  const handleStatusChange = async (
     bookingId: string,
     bookingRef: string,
     nextStatus: BookingStatus
   ) => {
-    updateBookingStatus(bookingId, nextStatus);
+    setUpdatingId(bookingId);
+    const res = await updateBookingStatusAction(bookingId, nextStatus);
+    setUpdatingId(null);
+
+    if (!res.ok) {
+      toast.error(res.error ?? "Failed to update booking status.");
+      return;
+    }
+
+    setStatusOverrides((prev) => ({ ...prev, [bookingId]: nextStatus }));
     toast.success(`Updated booking ${bookingRef} status to ${nextStatus}.`);
+    router.refresh();
   };
 
   return (
@@ -84,8 +118,14 @@ export function AdminRentalsView() {
         </p>
       </div>
 
+      {apiError && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs">
-        {/* Toolbar */}
         <div className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:px-6">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -134,7 +174,6 @@ export function AdminRentalsView() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -180,6 +219,7 @@ export function AdminRentalsView() {
                               alt={bk.equipmentName}
                               fill
                               sizes="40px"
+                              unoptimized={isUnwhitelistedImageSrc(bk.equipmentImage)}
                               className="object-cover"
                             />
                           </div>
@@ -219,15 +259,16 @@ export function AdminRentalsView() {
                       <td className="px-5 py-4">
                         <select
                           aria-label={`Change status for ${bk.bookingRef}`}
+                          disabled={updatingId === bk.id}
                           value={bk.bookingStatus}
                           onChange={(e) =>
-                            handleStatusChange(
+                            void handleStatusChange(
                               bk.id,
                               bk.bookingRef,
                               e.target.value as BookingStatus
                             )
                           }
-                          className="h-8.5 cursor-pointer rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground outline-none focus:border-[#301078] dark:focus:border-[#A7F000]"
+                          className="h-8.5 cursor-pointer rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground outline-none focus:border-[#301078] disabled:opacity-50 dark:focus:border-[#A7F000]"
                         >
                           {BOOKING_STATUS_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>
@@ -242,7 +283,6 @@ export function AdminRentalsView() {
               </table>
             </div>
 
-            {/* Mobile & Tablet Cards */}
             <div className="divide-y divide-border lg:hidden">
               {paginated.map((bk) => (
                 <div key={bk.id} className="space-y-3 p-4">
@@ -293,15 +333,16 @@ export function AdminRentalsView() {
                     </span>
                     <select
                       aria-label={`Change status for ${bk.bookingRef}`}
+                      disabled={updatingId === bk.id}
                       value={bk.bookingStatus}
                       onChange={(e) =>
-                        handleStatusChange(
+                        void handleStatusChange(
                           bk.id,
                           bk.bookingRef,
                           e.target.value as BookingStatus
                         )
                       }
-                      className="h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground"
+                      className="h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground disabled:opacity-50"
                     >
                       {BOOKING_STATUS_OPTIONS.map((opt) => (
                         <option key={opt} value={opt}>
